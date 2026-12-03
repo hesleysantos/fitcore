@@ -130,8 +130,8 @@ const REGIAO = {
 // alerta: forte ou repentina, 7 ou mais, em repouso; na gestação, abdômen e panturrilha (ACOG 804); peito que não é muscular
 function classeDor(d, pf) {
   if (d.tipo === 'aguda' || d.nivel >= 7 || d.quando === 'repouso' || (pf.gestante && (d.onde === 'abdomen' || d.onde === 'panturrilha')) || (d.onde === 'peito' && d.tipo !== 'muscular')) return 'alerta';
-  // dor muscular comum: nenhuma fonte dá um número; enquanto doer, treino mais leve nesse músculo (Cheung 2003)
-  if (d.tipo === 'muscular') return 'media';
+  // DOMS leve (até 3/10) fica monitorada sem mudar o plano; moderada pede cautela.
+  if (d.tipo === 'muscular') return d.nivel <= 3 ? 'leve' : 'media';
   // articulação ou tendão: dor aceitável até 5 só onde ensaios a aceitaram (ombro, Aquiles, quadril/glúteo) e para quem já
   // treina sem dose conservadora; no resto, até 3 (Breda 2021; Raulline Ullern 2025)
   const teto = pf.conservador || pf.nivel === 1 || !['ombro', 'aquiles', 'quadril', 'gluteo'].includes(d.onde) ? 3 : 5;
@@ -1249,7 +1249,7 @@ test('dores no plano ATIVO: ajustes propostos (trocar, pular, aliviar), aplicar 
       if (pa.padrao !== ex.padrao || g(pa) !== g(ex)) F.add('troca por dor muda o movimento ou o grupo', `${rot}: ${x.de} → ${x.para}`);
       if (noPlano.has(x.para) || entram.has(x.para)) F.add('troca por dor repete exercício do plano', `${rot}: ${x.para}`);
       entram.add(x.para);
-      if (dores.some((dd) => efeitoDaDor(pa, dd, pf))) F.add('troca por dor traz exercício que também pega uma dor', `${rot}: ${x.de} → ${x.para}`);
+      if (dores.some((dd) => !(dd.tipo === 'muscular' && dd.nivel <= 3) && efeitoDaDor(pa, dd, pf))) F.add('troca por dor traz exercício que também pega uma dor que exige adaptação', `${rot}: ${x.de} → ${x.para}`);
       if (pa.cuidado.some((c) => pf.cuidados.includes(c))) F.add('troca por dor piora uma limitação', `${rot}: ${x.para}`);
       if (inseguro(pa, pf)) F.add('troca por dor: ' + inseguro(pa, pf), `${rot}: ${x.para}`);
       if (pa.nivel > Math.max(1, pf.conservador ? Math.min(pf.nivel, 2) : pf.nivel)) F.add('troca por dor acima do nível', `${rot}: ${x.para}`);
@@ -1261,7 +1261,7 @@ test('dores no plano ATIVO: ajustes propostos (trocar, pular, aliviar), aplicar 
     const trocas = aj.filter((x) => x.tipo === 'trocar');
     const feitas = aplicarTrocasDor(dias, aj);
     if (feitas !== trocas.length) F.add('nem todas as trocas foram aplicadas', `${rot}: ${feitas} de ${trocas.length}`);
-    for (const d of dias) for (const it of d.itens) { const ex = EX_POR_ID.get(it.ex); if (it.nota && dores.some((dd) => efeitoDaDor(ex, dd, pf))) F.add('exercício trocado ainda pega uma dor', rot); if (typeof it.nota !== 'string' || it.nota.length > 200) F.add('nota fora do formato do estado', rot); }
+    for (const d of dias) for (const it of d.itens) { const ex = EX_POR_ID.get(it.ex); if (it.nota && dores.some((dd) => !(dd.tipo === 'muscular' && dd.nivel <= 3) && efeitoDaDor(ex, dd, pf))) F.add('exercício trocado ainda pega uma dor que exige adaptação', rot); if (typeof it.nota !== 'string' || it.nota.length > 200) F.add('nota fora do formato do estado', rot); }
     if (new Set(dias.flatMap((d) => d.itens.map((x) => d.id + x.ex))).size !== dias.reduce((t, d) => t + d.itens.length, 0)) F.add('troca por dor repetiu exercício no treino', rot);
     // enquanto a dor continua, nada volta; aplicar de novo não muda mais nada
     if (voltasPorDor({ dias }, a, dores).length) F.add('desfez a troca com a dor ainda ativa', rot);

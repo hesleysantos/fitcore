@@ -358,6 +358,15 @@ test('dores: exemplos — muscular não muda o plano; articular moderada troca o
   assert.match(orientacaoDaDor(dor('peito', 'muscular', 5, 'depois', 9), base).texto, /procure avaliação/);
   assert.match(orientacaoDaDor(muscular[0], { ...base, experiencia: 'nunca' }).texto, /primeiras semanas/);
 
+  // desconforto muscular leve (até 3/10) é registrado, mas não reduz o treino futuro;
+  // se aumentar durante o exercício, a pessoa ainda recebe o aviso para parar/reduzir.
+  const leve = [dor('peito', 'muscular', 2, 'depois')];
+  assert.deepEqual(ids(gerarPlano(base, GYM_ALL, 0, leve)), ids(normal));
+  assert.deepEqual(ajustesPorDor(normal, base, GYM_ALL, leve), []);
+  assert.match(orientacaoDaDor(leve[0], base).texto, /não muda os próximos treinos/);
+  assert.equal(alertaDoExercicio('supino-reto-barra', leve, base).nivel, 'leve');
+  assert.match(alertaDoExercicio('supino-reto-barra', leve, base).texto, /pare se a dor aumentar/);
+
   // dor moderada na lombar (3 em 10, o teto dessa região): o plano novo prefere exercícios que poupam a região; no plano ativo, há trocas
   const lombar4 = [dor('lombar', 'articular', 3)];
   const conta = (p, c) => p.dias.flatMap((d) => d.itens).filter((it) => EX_POR_ID.get(it.ex).cuidado.includes(c)).length;

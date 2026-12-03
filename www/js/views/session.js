@@ -14,6 +14,7 @@ import { EQUIPAMENTOS } from '../data/equipment.js';
 import { REFS } from '../data/knowledge.js';
 import { barrarSemTreino, avisoDoTreino } from './saude-fora.js';
 import { efeitoDeHoje } from '../logic/saude-fora.js';
+import { contarDor } from './dor.js';
 import { itensDoDia as itensDaSemana } from '../logic/ajuste-semana.js';
 import { reajustarDepoisDoTreino } from '../logic/perdido.js';
 import { keepAwake, unlockAudio, beep, tocarAlerta, vibrate, agendarAviso, cancelarAviso, fimDoDescanso, alertaDoDescanso, manterNoFundo, isIOS } from '../device.js';
@@ -593,10 +594,21 @@ export function sessionView() {
     });
     apagarGuia();
     replace('historico/' + id);
-    // (depois da troca de tela: a folha fecha quando a página muda)
-    if (ajuste) setTimeout(() => {
-      const f = folha({ title: 'Ajustei a sua semana', body: h('div', { class: 'col gap-s', id: 'folha-reajuste' }, ...ajuste.textos.map((t) => h('p', { text: t })), h('p', { class: 'small muted', text: 'Com as mesmas regras de sempre: 48 horas de descanso para os mesmos músculos e pelo menos um dia sem treino.' })),
-        footer: [btn('Ver a semana', () => { f.close(); go('treinos'); }, 'primary grow'), btn('Ok', () => f.close(), 'ghost grow')] });
+    // Depois de salvar o treino, registra uma dor sentida nele antes do eventual aviso de ajuste da semana.
+    // O mesmo registro é lido pelos dois treinadores; em perna, a corrida segue a intensidade e o tipo da dor.
+    setTimeout(async () => {
+      if (!c.registro) {
+        const sentiuDor = await confirmSheet({
+          title: 'Sentiu dor durante ou depois do treino?',
+          text: 'Se sentiu, informe a região, o tipo e a intensidade de 1 a 10. O Treinador usa esse registro na musculação e na corrida; dor na perna pode mudar a corrida conforme o local e a intensidade.',
+          okLabel: 'Sim, registrar dor', cancelLabel: 'Não senti dor',
+        });
+        if (sentiuDor) await contarDor();
+      }
+      if (ajuste) {
+        const f = folha({ title: 'Ajustei a sua semana', body: h('div', { class: 'col gap-s', id: 'folha-reajuste' }, ...ajuste.textos.map((t) => h('p', { text: t })), h('p', { class: 'small muted', text: 'Com as mesmas regras de sempre: 48 horas de descanso para os mesmos músculos e pelo menos um dia sem treino.' })),
+          footer: [btn('Ver a semana', () => { f.close(); go('treinos'); }, 'primary grow'), btn('Ok', () => f.close(), 'ghost grow')] });
+      }
     }, 350);
   }
 

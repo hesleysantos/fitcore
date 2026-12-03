@@ -11,12 +11,16 @@ const LADOS = [['', 'Não se aplica'], ['e', 'Esquerdo'], ['d', 'Direito'], ['do
 
 // Abre a folha "Contar uma dor". `aoSalvar(dor)` é chamado depois de gravar.
 export function contarDor({ aoSalvar = null } = {}) {
+  return new Promise((resolve) => {
+  let resolveu = false;
+  const terminar = (dor = null) => { if (resolveu) return; resolveu = true; resolve(dor); };
   const r = { onde: '', lado: '', tipo: '', quando: 'durante', nivel: 4, nota: '' };
   const corpo = h('div', { class: 'col gap-l' });
   const salvar = btn('Salvar', () => {
     const d = limparDor({ ...r, id: 'dor' + uid(), data: dateKey(new Date()), fim: '' });
     if (!d) { toast('Escolha o local e o tipo da dor.'); return; }
     update((s) => { s.dores.push(d); if (s.dores.length > MAX_DORES) s.dores.splice(0, s.dores.length - MAX_DORES); });
+    terminar(d);
     f.close();
     toast('Anotado. O treino vai levar essa dor em conta.');
     if (aoSalvar) aoSalvar(d);
@@ -48,8 +52,9 @@ export function contarDor({ aoSalvar = null } = {}) {
   corpo.appendChild(grupoChips('Quando aparece?', Object.entries(QUANDO_DOR), 'quando'));
   corpo.appendChild(h('div', { class: 'col gap-s center' }, h('div', { class: 'small bold', text: 'Intensidade, de 1 (leve) a 10 (insuportável)' }), stepper({ value: r.nivel, min: 1, max: 10, step: 1, label: 'Intensidade da dor', onChange: (v) => { r.nivel = v; } })));
   corpo.appendChild(nota);
-  const f = folha({ title: 'Contar uma dor', full: true, body: corpo, footer: [btn('Cancelar', () => f.close(), 'ghost'), salvar] });
+  const f = folha({ title: 'Contar uma dor', full: true, body: corpo, footer: [btn('Cancelar', () => { terminar(); f.close(); }, 'ghost'), salvar], onClose: () => terminar() });
   pode();
+  });
 }
 
 const nomeDor = (d) => LOCAIS_DOR[d.onde] + (d.lado === 'e' ? ', lado esquerdo' : d.lado === 'd' ? ', lado direito' : d.lado === 'dois' ? ', os dois lados' : '');

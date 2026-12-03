@@ -1980,7 +1980,9 @@ const tetoDeDor = (d, pf) => (pf.conservador || pf.nivel === 1 || !DOR_ATE_5.has
 function classeDaDor(d, pf) {
   if (d.volta) return 'volta';
   if (alertaDaDor(d, pf)) return 'alerta';
-  if (d.tipo === 'muscular') return 'media';
+  // Dor muscular leve (até 3/10), sem sinal de alerta, é registrada e monitorada,
+  // mas não reduz automaticamente o treino. Dor moderada ainda pede cautela.
+  if (d.tipo === 'muscular') return d.nivel <= 3 ? 'leve' : 'media';
   return d.nivel > tetoDeDor(d, pf) ? 'forte' : d.nivel >= 3 ? 'media' : 'leve';
 }
 // ---------- mecânica: o que cada exercício carrega ----------
@@ -2058,7 +2060,7 @@ function avaliarDor(ex, dores, pf) {
     const classe = classeDaDor(d, pf);
     const t = toqueDaDor(ex, d, classe === 'alerta');
     if (!t) continue;
-    const grau = classe === 'volta' ? 2 : classe === 'alerta' || (classe === 'forte' && t === 2) ? 3 : classe === 'forte' ? 1 : classe === 'media' ? t : t === 2 ? 1 : 0;
+    const grau = classe === 'volta' ? 2 : classe === 'alerta' || (classe === 'forte' && t === 2) ? 3 : classe === 'forte' ? 1 : classe === 'media' ? t : (t === 2 || (classe === 'leve' && t === 1)) ? 1 : 0;
     // em caso de empate, vale a dor de alerta (com ela não se propõe troca)
     if (grau && (!pior || grau > pior.grau || (grau === pior.grau && classe === 'alerta' && pior.classe !== 'alerta'))) pior = { grau, d, classe };
   }
@@ -2200,7 +2202,8 @@ export function orientacaoDaDor(dor, respostas) {
           : 'Não treino essa região até a avaliação; o resto do corpo continua.';
   } else if (d.tipo === 'muscular') {
     texto = d.dias > 7 ? 'A dor comum do treino some em até 7 dias. Se continua, procure avaliação; se passou, toque em “Melhorou”.'
-      : 'É a dor comum do treino: pico entre 1 e 3 dias, some em até 7. Enquanto doer, treine esse músculo mais leve (menos carga e menos séries) ou treine outras partes. Alongar não ajuda.';
+      : classe === 'leve' ? 'Dor muscular leve (até 3 em 10): por si só, não muda os próximos treinos. Pode manter o treino se não piorar; reduza ou pare esse movimento se a dor aumentar.'
+        : 'É a dor comum do treino: pico entre 1 e 3 dias, some em até 7. Enquanto doer, treine esse músculo mais leve (menos carga e menos séries) ou treine outras partes. Alongar não ajuda.';
     if (d.dias <= 7 && (pf.nunca || pf.nivel === 1)) texto += ' É comum nas primeiras semanas e diminui quando o treino se repete.';
   } else {
     const teto = tetoDeDor(d, pf);
@@ -2264,7 +2267,12 @@ export function ajustesPorDor(plan, respostas, gymBruta, doresBrutas) {
       if (a.classe === 'alerta') { out.push({ ...base, tipo: 'pular', motivo: `Dor de alerta ${onde}: fica de fora até a avaliação.` }); return; }
       // em volta gradual (depois de uma dor de alerta que melhorou), o exercício fica, mais leve: não se propõe troca
       if (a.classe === 'volta') { out.push({ ...base, tipo: 'aliviar', motivo: 'Volta depois da dor ' + onde + ': menos carga e amplitude por 2 semanas.' }); return; }
-      const alt = a.d.tipo === 'muscular' ? null : alternativas(ex, pf, gym, noPlano).find((c) => !avaliarDor(c, dores, pf));
+      const alt = a.d.tipo === 'muscular' ? null : alternativas(ex, pf, gym, noPlano).find((c) => {
+        return dores.every((dor) => {
+          const efeito = avaliarDor(c, [dor], pf);
+          return !efeito || (dor.tipo === 'muscular' && dor.nivel <= 3 && efeito.grau < 2);
+        });
+      });
       if (alt) { noPlano.add(alt.id); out.push({ ...base, tipo: 'trocar', para: alt.id, motivo: `Poupa a região da dor ${onde}.` }); return; }
       if (a.grau === 3) out.push({ ...base, tipo: 'pular', motivo: `Sem equivalente que poupe a região da dor ${onde}: fica de fora até melhorar.` });
       else out.push({ ...base, tipo: 'aliviar', motivo: a.d.tipo === 'muscular' ? 'Músculo dolorido: mais leve enquanto doer.' : `Dor ${onde}: menos carga e só a amplitude sem dor.` });

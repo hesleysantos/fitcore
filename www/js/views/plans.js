@@ -337,6 +337,7 @@ export function plansView() {
       const partes = [x.distKm ? String(x.distKm).replace('.', ',') + ' km' : '', x.durMin ? Math.round(x.durMin) + ' min' : ''].filter(Boolean).join(' · ');
       card.appendChild(h('div', { class: 'treino row', 'data-extra': String(x.id || '') }, h('div', { class: 'grow' }, h('div', { class: 'bold', text: x.local === 'esteira' ? 'Esteira feita fora do plano' : 'Corrida feita fora do plano' }), h('div', { class: 'small muted', text: partes || 'Registrada neste dia' })), btn('Ver', () => go('corrida/dia/' + x.data), 'sm ghost')));
     }
+    const dataDia = dateKey(dataDe(wd));
     if (plan) {
       const perdido = ef && ef.perdido ? plan.dias.find((x) => x.id === ef.perdido.diaId) : null;
       const saiu = ef && ef.foiPara ? plan.dias.find((x) => x.id === plan.agenda[wd]) : null;
@@ -349,7 +350,6 @@ export function plansView() {
       }
     } else if (!c && !extras.length) card.appendChild(h('div', { class: 'small muted', text: 'Descanso.' }));
     // feriado informado pela pessoa: a linha com "Desfazer" no dia
-    const dataDia = dateKey(dataDe(wd));
     if (plan && semanaVista === 0 && dataDia >= hojeK && ehFeriado(state, dataDia)) card.appendChild(linhaFeriado(dataDia));
     // treinos feitos neste dia que não são o treino dele (outro treino do plano, treino livre): aparecem com "Ver"
     for (const s of state.sessions.filter((x) => dateKey(new Date(x.inicio)) === dataDia && !(d && x.diaId === d.id && x.planId === plan.id))) {
