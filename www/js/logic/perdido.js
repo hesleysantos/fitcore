@@ -696,7 +696,7 @@ export function podeRegistrarCorridaRetroativa(st, data, hoje) {
   try {
     const semana = planoDaSemanaEm(st, hoje, segundaDe(data));
     const treino = semana && Array.isArray(semana.dias) && !semana.foraDoPlano ? semana.dias[diaDaSemana(data)] : null;
-    return !!treino && treino.tipo !== 'descanso';
+    return !!treino && treino.tipo !== 'descanso' && treino.tipo !== 'caminhada';
   } catch { return false; }
 }
 export const corridaPerdidaEm = (st, data) => (Array.isArray(st && st.perdidos) ? st.perdidos.find((e) => e && e.tipo === 'corrida' && e.data === data) || null : null);
