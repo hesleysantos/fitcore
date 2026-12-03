@@ -25,6 +25,10 @@ import { gastoDoDia, resumoGastoDoDia } from '../logic/gasto-dia.js';
 import { saudeDoTreinador, avaliarHiit } from '../logic/trainer.js';
 
 const ORDEM_SEMANA = [1, 2, 3, 4, 5, 6, 0];
+export function textoCorridaForaDoPlano(x) {
+  const atividade = x && x.tipo === 'caminhada' ? 'Caminhada' : 'Corrida';
+  return x && x.local === 'esteira' ? `${atividade} na esteira` : `${atividade} fora do plano`;
+}
 const AGENDA_PADRAO = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6], 7: [1, 2, 3, 4, 5, 6, 0] };
 const ORIGEM = { treinador: 'Do Treinador', modelo: 'Modelo pronto', manual: 'Montado por você', fortalecimento: 'Fortalecimento para corrida' };
 
@@ -344,7 +348,7 @@ export function plansView() {
     }
     for (const x of extras) {
       const partes = [x.distKm ? String(x.distKm).replace('.', ',') + ' km' : '', x.durMin ? Math.round(x.durMin) + ' min' : ''].filter(Boolean).join(' · ');
-      card.appendChild(h('div', { class: 'treino row', 'data-extra': String(x.id || '') }, h('div', { class: 'grow' }, h('div', { class: 'bold', text: x.local === 'esteira' ? 'Esteira feita fora do plano' : 'Corrida feita fora do plano' }), h('div', { class: 'small muted', text: partes || 'Registrada neste dia' })), btn('Ver', () => go('corrida/dia/' + x.data), 'sm ghost')));
+      card.appendChild(h('div', { class: 'treino row', 'data-extra': String(x.id || '') }, h('div', { class: 'grow' }, h('div', { class: 'bold', text: textoCorridaForaDoPlano(x) }), h('div', { class: 'small muted', text: partes || 'Registrada neste dia' })), btn('Ver registro', () => go('corrida/dia/' + x.data), 'sm ghost')));
     }
     const dataDia = dateKey(dataDe(wd));
     if (plan) {
@@ -366,11 +370,14 @@ export function plansView() {
     }
     // outros esportes do dia e "Adicionar outro treino" (semana atual: views/esportes.js). Hoje: outro treino; um dia que
     // já passou: lançar o que foi feito; um dia que vai chegar: planejar um treino a mais. O treinador reajusta a semana.
-    if (semanaVista === 0) {
+    {
+      const diasAtras = Math.floor((Date.parse(hojeK + 'T12:00:00Z') - Date.parse(dataDia + 'T12:00:00Z')) / 86400000);
+      const dentroJanelaRetroativa = diasAtras >= 0 && diasAtras <= 14;
+      const podeAdicionar = semanaVista === 0 || (semanaVista < 0 && dentroJanelaRetroativa);
       const la = dataDia <= hojeK ? linhasAtividades(dataDia, refresh) : null;
-      const lp = linhasPlanejados(dataDia, refresh);
+      const lp = semanaVista === 0 ? linhasPlanejados(dataDia, refresh) : null;
       if (la || lp) card.append(rotulo('star', 'Outros treinos'), ...[la, lp].filter(Boolean));
-      card.appendChild(h('div', { class: 'row outro-treino' }, botaoOutroTreino(dataDia, refresh, 'plain sm', dataDia === hojeK ? 'Adicionar outro treino' : dataDia < hojeK ? 'Adicionar treino feito' : 'Planejar treino a mais')));
+      if (podeAdicionar) card.appendChild(h('div', { class: 'row outro-treino' }, botaoOutroTreino(dataDia, refresh, 'plain sm', dataDia === hojeK ? 'Adicionar outro treino' : dataDia < hojeK ? 'Adicionar atividade feita' : 'Planejar treino a mais')));
     }
     const gastoDia = gastoDoDia(state, dataDia);
     if (gastoDia.mostrar) card.appendChild(h('div', { class: 'col gap-s', 'data-calorias-dia': dataDia },

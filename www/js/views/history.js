@@ -14,6 +14,106 @@ import { exItem } from './common.js';
 const setTxt = (ex, s) => (ex.registro === 'peso_reps' ? `${fmtKg(s.kg || 0)} kg × ${s.reps || 0}` : ex.registro === 'reps' ? `${s.reps || 0} rep.` : `${s.seg || 0} ${ex.registro === 'minutos' ? 'min' : 's'}`);
 
 let quantos = 100; // quantos treinos a lista do histórico mostra
+let idEmEdicao = '';
+let sessaoEmEdicao = null;
+
+function editorSessao(id, sessao) {
+  if (idEmEdicao !== id || !sessaoEmEdicao) {
+    idEmEdicao = id;
+    sessaoEmEdicao = { ...sessao, itens: sessao.itens.map((it) => ({ ...it, sets: it.sets.map((st) => ({ ...st })) })) };
+  }
+  const itens = sessaoEmEdicao.itens;
+  const painel = h('div', { class: 'card col gap-s', id: 'editar-treino-concluido' },
+    h('h2', { text: 'Corrigir o treino registrado' }),
+    h('p', { class: 'small muted', text: 'Ajuste cargas e repetições, ou acrescente exercício e séries que esqueceu. As estatísticas e avaliações do Treinador serão atualizadas.' }));
+  const campos = [];
+  const capturarCampos = () => {
+    for (const c of campos) {
+      for (const [input, key, max] of [[c.kg, 'kg', 2000], [c.reps, 'reps', 2000], [c.seg, 'seg', 86400]]) {
+        if (!input || !input.value.trim()) continue;
+        const n = Number(input.value);
+        if (Number.isFinite(n) && n >= 0 && n <= max) c.set[key] = n;
+      }
+    }
+  };
+  const numero = (label, valor, step, min, max) => {
+    const input = h('input', { class: 'input', type: 'number', inputmode: 'decimal', min, max, step, value: valor == null ? '' : String(valor), 'aria-label': label });
+    return input;
+  };
+  for (let i = 0; i < itens.length; i++) {
+    const item = itens[i], ex = EX_POR_ID.get(item.ex);
+    if (!ex) continue;
+    const bloco = h('div', { class: 'card col gap-s' }, h('div', { class: 'row between' }, h('b', { text: ex.nome }), btn('Remover exercício', () => { capturarCampos(); itens.splice(i, 1); refresh(); }, 'plain sm danger')));
+    for (let j = 0; j < item.sets.length; j++) {
+      const st = item.sets[j], linha = h('div', { class: 'col gap-s' }, h('div', { class: 'row between' }, h('span', { class: 'small muted', text: `Série ${j + 1}` }), btn('Remover série', () => { capturarCampos(); item.sets.splice(j, 1); refresh(); }, 'plain sm danger')));
+      const ref = { item, set: st, ex, linha };
+      if (ex.registro === 'peso_reps') {
+        const kg = numero(`Série ${j + 1}, carga em kg, ${ex.nome}`, st.kg, 0.1, 0, 2000);
+        const reps = numero(`Série ${j + 1}, repetições, ${ex.nome}`, st.reps, 1, 1, 2000);
+        linha.append(h('div', { class: 'row gap-s' }, h('label', { class: 'grow small' }, 'Carga (kg)', kg), h('label', { class: 'grow small' }, 'Repetições', reps)));
+        ref.kg = kg; ref.reps = reps;
+      } else if (ex.registro === 'reps') {
+        const reps = numero(`Série ${j + 1}, repetições, ${ex.nome}`, st.reps, 1, 1, 2000);
+        linha.append(h('label', { class: 'small' }, 'Repetições', reps)); ref.reps = reps;
+      } else {
+        const seg = numero(`Série ${j + 1}, ${ex.registro === 'minutos' ? 'minutos' : 'segundos'}, ${ex.nome}`, st.seg, 1, 1, 86400);
+        linha.append(h('label', { class: 'small' }, ex.registro === 'minutos' ? 'Minutos' : 'Segundos', seg)); ref.seg = seg;
+      }
+      campos.push(ref); bloco.appendChild(linha);
+    }
+    bloco.appendChild(btn('Adicionar série', () => {
+      capturarCampos();
+      const st = { ok: true };
+      if (ex.registro === 'peso_reps') { st.kg = 0; st.reps = 0; }
+      else if (ex.registro === 'reps') st.reps = 0;
+      else st.seg = 0;
+      item.sets.push(st); refresh();
+    }, 'plain sm', 'plus'));
+    painel.appendChild(bloco);
+  }
+  const busca = h('input', { class: 'input', type: 'search', placeholder: 'Buscar exercício esquecido', 'aria-label': 'Buscar exercício para adicionar', autocomplete: 'off' });
+  const lista = h('div', { class: 'list', id: 'exercicios-para-adicionar' });
+  const normalizar = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const desenharLista = () => {
+    lista.replaceChildren();
+    const q = normalizar(busca.value.trim());
+    if (!q) { lista.appendChild(h('p', { class: 'tiny muted', text: 'Digite o nome para encontrar o exercício que faltou.' })); return; }
+    const achados = [...EX_POR_ID.values()].filter((ex) => !q || normalizar(ex.nome).includes(q)).slice(0, 12);
+    for (const ex of achados) lista.appendChild(btn(`Adicionar ${ex.nome}`, () => {
+      capturarCampos();
+      let item = itens.find((x) => x.ex === ex.id);
+      if (!item) { item = { ex: ex.id, alvo: '10', descanso: 90, sets: [] }; itens.push(item); }
+      const st = { ok: true };
+      if (ex.registro === 'peso_reps') { st.kg = 0; st.reps = 0; }
+      else if (ex.registro === 'reps') st.reps = 0;
+      else st.seg = 0;
+      item.sets.push(st); refresh();
+    }, 'item'));
+  };
+  busca.addEventListener('input', desenharLista); desenharLista();
+  painel.append(h('h3', { text: 'Adicionar o que faltou' }), busca, lista);
+  painel.appendChild(btn('Salvar correções', () => {
+    for (const c of campos) {
+      const valor = (input, max, inteiro = false) => {
+        const n = Number(input.value);
+        return input.value.trim() && Number.isFinite(n) && n >= 0 && n <= max && (!inteiro || Number.isInteger(n)) ? n : null;
+      };
+      if (c.kg) { const n = valor(c.kg, 2000); if (n == null) { toast('Confira as cargas informadas.'); return; } c.set.kg = n; }
+      if (c.reps) { const n = valor(c.reps, 2000, true); if (n == null || n < 1) { toast('As repetições precisam ser um número maior que zero.'); return; } c.set.reps = n; }
+      if (c.seg) { const n = valor(c.seg, 86400); if (n == null || n <= 0) { toast('O tempo precisa ser maior que zero.'); return; } c.set.seg = n; }
+      c.set.ok = true;
+    }
+    if (itens.some((it) => !it.sets.length)) { toast('Remova os exercícios sem séries ou adicione uma série.'); return; }
+    update((st) => {
+      const salvo = st.sessions.find((x) => x.id === id);
+      if (salvo) salvo.itens = itens.map((it) => ({ ...it, sets: it.sets.map((x) => ({ ...x, ok: true })) }));
+    });
+    idEmEdicao = ''; sessaoEmEdicao = null; toast('Treino atualizado. As avaliações e estatísticas foram recalculadas.'); refresh();
+  }, 'primary block', 'check'));
+  painel.appendChild(btn('Cancelar edição', () => { idEmEdicao = ''; sessaoEmEdicao = null; refresh(); }, 'block ghost'));
+  return painel;
+}
+
 export function historyView() {
   const body = [];
   const list = state.sessions.slice().reverse();
@@ -42,6 +142,7 @@ export function sessionDetailView(id) {
   const s = state.sessions.find((x) => x.id === id);
   if (!s) return { redirect: 'historico' };
   const body = [];
+  const editando = idEmEdicao === id;
   const recente = Date.now() - Date.parse(s.fim) < 120000;
   if (recente) {
     body.push(h('div', { class: 'card hl center col' }, h('div', { class: 'row', }, h('div', { class: 'grow' })), icon('trophy', 'l accent'), h('h2', { text: 'Treino concluído!' }), h('p', { class: 'muted', text: 'Bom trabalho. Seu treino foi salvo no histórico.' })));
@@ -65,6 +166,8 @@ export function sessionDetailView(id) {
     body.push(h('button', { class: 'plainlink small gasto-peso', type: 'button', id: 'gasto-treino', onClick: () => abrir({ aba: 'peso', rota: 'progresso' }) }, h('span', { class: 'muted', text: 'Informe seu peso para ver as calorias ' }), h('span', { class: 'bold', text: '→' })));
   }
   body.push(h('p', { class: 'small muted', text: fmtDate(s.inicio, true) }));
+  if (editando) body.push(editorSessao(id, s));
+  else body.push(btn('Editar treino registrado', () => { idEmEdicao = id; sessaoEmEdicao = null; refresh(); }, 'block plain', 'edit'));
   for (const it of s.itens) {
     const ex = EX_POR_ID.get(it.ex);
     if (!ex) continue;

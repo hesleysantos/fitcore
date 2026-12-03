@@ -6,13 +6,17 @@ class FakeNode {
   constructor(tag = '#node') {
     this.tagName = tag;
     this.children = [];
+    this.attrs = {};
     this.dataset = {};
     this.classList = { add() {}, remove() {}, toggle() {} };
     this.style = {};
   }
   appendChild(child) { this.children.push(child); return child; }
-  setAttribute() {}
-  addEventListener() {}
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  addEventListener(k, fn) { this['on' + k] = fn; }
+  get textContent() { return (this._text || '') + this.children.map((x) => x.textContent || '').join(''); }
+  set textContent(v) { this._text = String(v); }
 }
 
 globalThis.Node = FakeNode;
@@ -27,7 +31,7 @@ globalThis.location = { hash: '#/treinos' };
 globalThis.window = { addEventListener() {}, location: globalThis.location };
 globalThis.history = { back() {} };
 
-const { plansView, mostrarSemana } = await import('../www/js/views/plans.js');
+const { plansView, mostrarSemana, textoCorridaForaDoPlano } = await import('../www/js/views/plans.js');
 const { state } = await import('../www/js/store.js');
 
 function prepararPlanoAtivo() {
@@ -52,4 +56,21 @@ test('a aba Treinos renderiza com plano ativo na semana atual e na anterior', ()
     assert.equal(page.title, 'Treinos');
     assert.ok(page.body.length > 0, `a semana ${semana} deve ter conteúdo`);
   }
+});
+
+test('semana anterior oferece adicionar atividade feita na janela retroativa de 14 dias', () => {
+  prepararPlanoAtivo();
+  mostrarSemana(-1);
+  const page = plansView();
+  const walk = (node) => [node, ...(node.children || []).flatMap(walk)];
+  assert.ok(walk({ children: page.body }).some((x) => x.textContent === 'Adicionar atividade feita'));
+  mostrarSemana(-3);
+  const antiga = plansView();
+  assert.equal(walk({ children: antiga.body }).some((x) => x.textContent === 'Adicionar atividade feita'), false, 'fora dos 14 dias não aparece ação retroativa');
+});
+
+test('o card distingue corrida de caminhada fora do plano', () => {
+  assert.equal(textoCorridaForaDoPlano({ tipo: 'caminhada' }), 'Caminhada fora do plano');
+  assert.equal(textoCorridaForaDoPlano({ tipo: 'leve' }), 'Corrida fora do plano');
+  assert.equal(textoCorridaForaDoPlano({ tipo: 'caminhada', local: 'esteira' }), 'Caminhada na esteira');
 });
