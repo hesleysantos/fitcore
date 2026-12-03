@@ -297,6 +297,14 @@ export function podeMarcar(st, data, hoje, opc = {}) {
   return { pode: true, motivo: '', diaId: dia.diaId, nome: d ? d.nome : 'Treino' };
 }
 
+// A tela de semanas anteriores mostra este botão apenas para um treino passado ainda não registrado.
+// Centraliza o teste para que a condição usada pela interface não quebre ao abrir o histórico.
+export function deveMostrarRegistroRetroativo(st, semanaVista, dia, data, hoje, perdido) {
+  if (!(semanaVista < 0 && dia && data < hoje && !perdido)) return false;
+  if ((Array.isArray(st && st.sessions) ? st.sessions : []).some((s) => s && diaLocal(s.inicio) === data)) return false;
+  return podeMarcar(st, data, hoje).pode;
+}
+
 // Dias desta semana (de `hoje` a domingo) em que um problema de saúde fora do treino (logic/saude-fora.js) muda o treino:
 // `tipo` 'musc' (musculação leve ou sem treino) ou 'corrida' (corrida diferente da normal). Nesses dias nada é reposto.
 export function diasDeSaude(st, hoje, tipo = 'musc') {

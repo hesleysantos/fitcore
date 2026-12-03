@@ -11,7 +11,7 @@ import { novoItem, alvoTexto, duracaoEstimada, pickExercises, subtitulo, folha }
 import { startSession, startFree } from './session.js';
 import { cartaoCombinado } from './combinado.js';
 import { cartaoAvaliacaoDoDia, cartaoAvaliacaoDoPlano } from './avaliacao.js';
-import { semanaEfetiva, podeMarcar, podeMarcarCorrida, corridaPerdidaEm, nomeDoDia, ehFeriado } from '../logic/perdido.js';
+import { semanaEfetiva, deveMostrarRegistroRetroativo, podeMarcarCorrida, corridaPerdidaEm, nomeDoDia, ehFeriado } from '../logic/perdido.js';
 import { botaoNaoTreinei, botaoNaoCorri, linhaNaoTreinado, linhaNaoCorrida, linhaTreinoRetroativo, folhaNaoTreinei, folhaRegistroRetroativo } from './perdido.js';
 import { situacaoDoPlano, cartaoVariacao } from './variacao.js';
 import { registrarTrocaManual } from '../logic/variacao.js';
@@ -143,9 +143,14 @@ export function guardarCorridaMostrada() {
   } catch { /* segue sem guardar */ }
 }
 export function mostrarSemana(n) { semanaVista = Math.max(-12, Math.min(52, Math.round(Number(n) || 0))); semanaBase = dateKey(segundaDe(new Date())); }
-// o resumo do Início abre a aba já no cartão de hoje (o cartão completo do treino fica aqui)
-let rolarParaHoje = false;
-export function abrirHoje() { mostrarSemana(0); rolarParaHoje = true; go('treinos'); }
+let semanaSolicitadaAoAbrir = null;
+export function prepararEntradaTreinos() {
+  mostrarSemana(semanaSolicitadaAoAbrir == null ? 0 : semanaSolicitadaAoAbrir);
+  semanaSolicitadaAoAbrir = null;
+}
+export function abrirSemana(n) { semanaSolicitadaAoAbrir = n; go('treinos'); }
+// O resumo do Início abre a aba no dia atual, dentro da ordem da semana.
+export function abrirHoje() { abrirSemana(0); }
 // Corrida da semana que começa em `segunda` (Date). Devolve { dias[wd], antesDoInicio?, ... } ou null.
 function corridaDaSemana(segunda, n) {
   try {
@@ -345,7 +350,7 @@ export function plansView() {
       if (perdido) card.appendChild(linhaNaoTreinado(ef, perdido.nome, refresh, semanaVista === 0));
       else if (ef && ef.feitoRetroativo) card.appendChild(linhaTreinoRetroativo(ef, refresh));
       else card.appendChild(d ? blocoTreino(d, wd, ef) : h('div', { class: 'small muted', text: saiu ? `${saiu.nome} passou para ${nomeDoDia(ef.foiPara, hojeK)}.` : c || extras.length ? 'Sem musculação neste dia.' : 'Descanso.' }));
-      if (semanaVista < 0 && d && dataDia < hojeK && !perdido && !state.sessions.some((x) => dateKey(new Date(x.inicio)) === dataDia) && P.podeMarcar(state, dataDia, hojeK).pode) {
+      if (deveMostrarRegistroRetroativo(state, semanaVista, d, dataDia, hojeK, perdido)) {
         card.appendChild(btn(ef && ef.feitoRetroativo ? 'Editar registro' : 'Registrar se treinei', () => folhaRegistroRetroativo(dataDia, refresh), 'sm plain nao-treinei'));
       }
     } else if (!c && !extras.length) card.appendChild(h('div', { class: 'small muted', text: 'Descanso.' }));
@@ -368,12 +373,6 @@ export function plansView() {
       h('div', { class: 'small muted', text: `Total estimado: ≈ ${Math.round(gastoDia.kcal).toLocaleString('pt-BR')} kcal` }),
       h('div', { class: 'tiny muted', 'data-calorias-detalhe': dataDia, text: resumoGastoDoDia(gastoDia) })));
     semana.appendChild(card);
-  }
-  // na semana atual, o dia de hoje vem primeiro (é o que se usa); o resto da semana, embaixo, na ordem de sempre
-  const cartaoHoje = hojeWd >= 0 ? semana.querySelector(`.card.dia[data-wd="${hojeWd}"]`) : null;
-  if (cartaoHoje && cartaoHoje !== semana.firstChild) {
-    semana.insertBefore(cartaoHoje, semana.firstChild);
-    semana.insertBefore(h('div', { class: 'tiny muted bold resto-semana', text: 'RESTO DA SEMANA' }), cartaoHoje.nextSibling);
   }
   body.push(semana);
   // um link só, discreto, no fim da semana (é usado pouco)
@@ -423,10 +422,6 @@ export function plansView() {
     btn('Modelos prontos', modelsSheet, 'block', 'copy'),
     btn('Montar do zero', novoDoZero, 'block', 'plus'),
     btn('Treino livre agora', startFree, 'block', 'bolt')));
-  if (rolarParaHoje) {
-    rolarParaHoje = false;
-    setTimeout(() => { const c = document.querySelector('.card.dia.hl'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); }, 80);
-  }
   return { title: 'Treinos', body };
 }
 

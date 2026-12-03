@@ -11,4 +11,16 @@ test('a data do cartão é definida antes de ser usada na semana anterior', () =
   assert.ok(loop >= 0, 'loop dos cartões semanais existe');
   assert.ok(declaracao > loop, 'data do dia é definida dentro do loop');
   assert.ok(uso > declaracao, 'data do dia é definida antes do filtro de histórico');
+  assert.match(source, /deveMostrarRegistroRetroativo\(state, semanaVista, d, dataDia, hojeK, perdido\)/);
+  assert.doesNotMatch(source, /\bP\.podeMarcar\s*\(/, 'a tela não pode chamar um alias inexistente');
+});
+
+test('a aba Treinos mantém segunda a domingo, preserva o destaque de hoje e solicita rolagem ao abrir', () => {
+  const plans = readFileSync(new URL('../www/js/views/plans.js', import.meta.url), 'utf8');
+  const main = readFileSync(new URL('../www/js/main.js', import.meta.url), 'utf8');
+  assert.match(plans, /const ORDEM_SEMANA = \[1, 2, 3, 4, 5, 6, 0\]/, 'a semana é exibida em ordem cronológica');
+  assert.match(plans, /class: 'card col dia' \+ \(wd === hojeWd \? ' hl' : ''\)/, 'o cartão atual continua destacado');
+  assert.doesNotMatch(plans, /semana\.insertBefore\(cartaoHoje/, 'o cartão atual não é retirado da ordem da semana');
+  assert.match(main, /const entrouTreinos = path === 'treinos' && \(path !== lastPath \|\| !keepScroll\)/);
+  assert.match(main, /hoje\.scrollIntoView\(\{ block: 'start' \}\)/, 'ao abrir Treinos, a rolagem vai para o cartão atual');
 });

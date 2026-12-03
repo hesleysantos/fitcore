@@ -5,7 +5,7 @@ import { go, refresh } from '../router.js';
 import { semanaAtual, sequenciaSemanas, inicioSemana } from '../logic/progress.js';
 import { duracaoEstimada } from './common.js';
 import { startSession } from './session.js';
-import { mostrarSemana, guardarCorridaMostrada, abrirHoje } from './plans.js';
+import { abrirSemana, guardarCorridaMostrada, abrirHoje } from './plans.js';
 import { cartaoCombinado } from './combinado.js';
 import { faltaPerguntar } from '../logic/combinado.js';
 import { installCard } from '../install.js';
@@ -107,7 +107,7 @@ export function homeView() {
     const ini = new Date(state.run.inicio + 'T12:00:00');
     const seg = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
     const n = Math.round((seg(ini).getTime() - seg(hoje).getTime()) / (7 * 86400000));
-    if (n >= 1) body.push(h('div', { class: 'card row', id: 'corrida-comeca' }, icon('run', 'accent'), h('div', { class: 'grow' }, h('div', { class: 'bold', text: `Seu plano de corrida começa ${n === 1 ? 'na semana que vem' : 'em ' + n + ' semanas'}` }), h('div', { class: 'small muted', text: `${DIAS_LONGO[ini.getDay()]}, ${ini.getDate()}/${String(ini.getMonth() + 1).padStart(2, '0')}.` })), btn('Ver semana', () => { mostrarSemana(n); go('treinos'); }, 'sm')));
+    if (n >= 1) body.push(h('div', { class: 'card row', id: 'corrida-comeca' }, icon('run', 'accent'), h('div', { class: 'grow' }, h('div', { class: 'bold', text: `Seu plano de corrida começa ${n === 1 ? 'na semana que vem' : 'em ' + n + ' semanas'}` }), h('div', { class: 'small muted', text: `${DIAS_LONGO[ini.getDay()]}, ${ini.getDate()}/${String(ini.getMonth() + 1).padStart(2, '0')}.` })), btn('Ver semana', () => abrirSemana(n), 'sm')));
   }
   const hojeK = dateKey(hoje);
   const corridaNaoFeita = corridaHoje && !corridaHoje.feito ? corridaPerdidaEm(state, corridaHoje.data) : null;

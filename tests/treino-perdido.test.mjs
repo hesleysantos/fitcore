@@ -131,6 +131,19 @@ test('perdido: registro retroativo de musculação vale por 14 dias, não remane
   assert.equal(P.podeMarcar({ ...st, sessions: [sessao(limite, FULL, 'a')] }, limite, hoje).motivo, 'treinou');
 });
 
+test('perdido: tela de semana passada oferece registro e não quebra com sessão, data ou treino inválido', () => {
+  const st = estado([dia('a', FULL)], { 2: 'a', 3: 'a' });
+  const hoje = '2026-12-02';
+  const data = '2026-11-18';
+  const treino = st.plans[0].dias[0];
+  assert.equal(P.deveMostrarRegistroRetroativo(st, -1, treino, data, hoje, null), true);
+  assert.equal(P.deveMostrarRegistroRetroativo(st, 0, treino, data, hoje, null), false, 'não aparece na semana atual');
+  assert.equal(P.deveMostrarRegistroRetroativo(st, -1, null, data, hoje, null), false, 'não aparece em dia sem treino');
+  assert.equal(P.deveMostrarRegistroRetroativo(st, -1, treino, data, hoje, { diaId: 'a' }), false, 'não aparece em treino já marcado como perdido');
+  assert.equal(P.deveMostrarRegistroRetroativo({ ...st, sessions: [sessao(data, FULL, 'a')] }, -1, treino, data, hoje, null), false, 'não duplica sessão já concluída');
+  assert.equal(P.deveMostrarRegistroRetroativo(st, -1, treino, '2026-11-17', hoje, null), false, 'não aparece fora da janela de 14 dias');
+});
+
 test('perdido: 2 treinos de corpo inteiro (segunda e quinta) — o de segunda passa para terça', () => {
   const st = estado([dia('a', FULL), dia('b', FULL)], { 1: 'a', 4: 'b' });
   const p = P.propor(st, D(0), D(0));

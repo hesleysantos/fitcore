@@ -5,7 +5,7 @@ import { setRenderer, back, replace } from './router.js';
 import { initInstall, maybeAutoPrompt } from './install.js';
 import { homeView } from './views/home.js';
 import { exercisesView, exerciseView } from './views/exercises.js';
-import { plansView, dayView } from './views/plans.js';
+import { plansView, dayView, prepararEntradaTreinos } from './views/plans.js';
 import { sessionView } from './views/session.js';
 import { historyView, sessionDetailView, progressView } from './views/history.js';
 import { trainerView } from './views/trainer.js';
@@ -92,6 +92,8 @@ function render(keepScroll = false) {
   let m = null;
   for (const r of ROUTES) { m = r.re.exec(path); if (m) { route = r; break; } }
   if (!route) { route = ROUTES[0]; m = ['']; }
+  const entrouTreinos = path === 'treinos' && (path !== lastPath || !keepScroll);
+  if (entrouTreinos) prepararEntradaTreinos();
   const y = keepScroll && path === lastPath ? window.scrollY : 0;
   if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = null; }
   let page;
@@ -122,6 +124,10 @@ function render(keepScroll = false) {
   lastPath = path;
   document.title = page.title && page.title !== 'FitCore' ? page.title + ' · FitCore' : 'FitCore — Treino e Nutrição';
   window.scrollTo(0, y);
+  if (entrouTreinos) setTimeout(() => {
+    const hoje = document.querySelector('.card.dia.hl');
+    if (hoje && hoje.scrollIntoView) hoje.scrollIntoView({ block: 'start' });
+  }, 80);
 }
 
 // Se uma tela falhar, o app não fica preso: mostra como voltar e como proteger os dados.
