@@ -83,9 +83,9 @@ export const PERGUNTAS = [
     // libera só os exercícios do catálogo que precisam dele; as regras de segurança continuam valendo por cima.
     // Opcional: respostas antigas (sem esta pergunta) valem como "nenhum". As chaves são as de data/equipment.js.
     k: 'extras', tipo: 'varios', opcional: true, se: (a) => a.local === 'halteres' || a.local === 'corporal', titulo: 'Tem mais algum destes em casa?',
-    ajuda: 'Só uso o que você marcar. Dá mais variedade ao treino.', nenhum: 'nenhum',
+    ajuda: 'Se não tiver pesos, você pode usar garrafas bem fechadas com água ou uma mochila firme com livros. Marque “Peso improvisado” só se conseguir segurar o objeto com segurança.', nenhum: 'nenhum',
     op: [
-      ['elastico', 'Elástico ou mini band', ''], ['bola_suica', 'Bola suíça', ''],
+      ['elastico', 'Elástico ou mini band', ''], ['peso_caseiro', 'Peso improvisado', 'Garrafas plásticas fechadas com água ou mochila firme com livros; sem vidro e sem objetos soltos'], ['bola_suica', 'Bola suíça', ''],
       ['caixa', 'Degrau ou caixa firme', 'Que não escorrega nem vira'], ['banco_inclinado', 'Banco regulável', 'Com encosto que inclina'],
       ['barra_fixa', 'Barra fixa', 'De porta ou de parede, bem presa'], ['kettlebell', 'Kettlebell', ''], ['trx', 'Fita de suspensão', 'Presa em ponto firme'],
       ['corda_pular', 'Corda de pular', ''], ['bicicleta', 'Bicicleta ergométrica', ''], ['esteira', 'Esteira', ''],
@@ -128,7 +128,7 @@ export const ROTULO = {
   experiencia: { nunca: 'Começando agora', iniciante: 'Iniciante', intermediario: 'Intermediário', avancado: 'Avançado' },
   pausa: { treinando: 'Sem pausa', '2a4s': '2 a 4 semanas', '1a3m': '1 a 3 meses', '3a6m': '3 a 6 meses', mais6m: 'Mais de 6 meses' },
   local: { completa: 'Academia completa', minha: 'Aparelhos da minha academia', halteres: 'Casa com halteres', corporal: 'Sem aparelhos' },
-  extras: { elastico: 'elástico', bola_suica: 'bola suíça', caixa: 'degrau', banco_inclinado: 'banco regulável', barra_fixa: 'barra fixa', kettlebell: 'kettlebell', trx: 'fita de suspensão', corda_pular: 'corda de pular', bicicleta: 'bicicleta ergométrica', esteira: 'esteira', escada: 'simulador de escada' },
+  extras: { elastico: 'elástico', peso_caseiro: 'peso improvisado', bola_suica: 'bola suíça', caixa: 'degrau', banco_inclinado: 'banco regulável', barra_fixa: 'barra fixa', kettlebell: 'kettlebell', trx: 'fita de suspensão', corda_pular: 'corda de pular', bicicleta: 'bicicleta ergométrica', esteira: 'esteira', escada: 'simulador de escada' },
 };
 
 export function respostasCompletas(a) {
@@ -251,6 +251,36 @@ export function perfil(respostas) {
     limitacoes: lim, cuidados, triagem: tri, foco, focoPedido, focoMax, bloqueado: !!bloqueio,
     // regiões das limitações, para reconhecer pela mecânica os exercícios que usam a região sem estarem marcados
     regioesLim: lim.map((x) => LIM_REGIAO[x]).filter(Boolean),
+  };
+}
+// Regra conservadora de produto para sugerir o circuito vigoroso sem supervisão. A evidência
+// mostra benefício para VO2máx/VO2pico; HIIT não tem vantagem exclusiva para perda de gordura.
+// Idade não é uma contraindicação universal: o limite 18–59 evita sugerir um circuito genérico
+// para jovens (que precisam de instrução/supervisão) e para 60+ (em que a prescrição deve ser
+// individualizada e a evidência de segurança é heterogênea). Não é um limite clínico universal.
+export function avaliarHiit(respostas) {
+  const a = respostas && typeof respostas === 'object' ? respostas : {};
+  const pf = perfil(a);
+  let motivo = '';
+  if (a.objetivo !== 'resistencia') motivo = 'objetivo';
+  else if (!Number.isFinite(a.idade) || a.idade < 18) motivo = 'idade_jovem';
+  else if (a.idade >= 60) motivo = 'idade_60';
+  else if (!['intermediario', 'avancado'].includes(a.experiencia) || a.pausa !== 'treinando' || pf.inativo) motivo = 'nivel';
+  else if (pf.bloqueado || pf.cautela || pf.triagem.length || pf.condicoes.length || pf.limitacoes.length) motivo = 'saude';
+  return {
+    elegivel: !motivo,
+    motivo,
+    texto: !motivo
+      ? 'O Treinador sugere este HIIT para melhorar o condicionamento cardiorrespiratório. Confira os movimentos e confirme antes de adicionar.'
+      : motivo === 'objetivo'
+        ? 'O Treinador sugere HIIT quando o objetivo é melhorar resistência e condicionamento; para emagrecimento, não há vantagem exclusiva sobre cardio contínuo.'
+        : motivo === 'idade_jovem'
+          ? 'Este circuito genérico não é sugerido para menores de 18 anos. HIIT juvenil requer movimentos adequados à idade, instrução e supervisão.'
+          : motivo === 'idade_60'
+            ? 'A idade, sozinha, não impede HIIT. Para pessoas com 60 anos ou mais, o Treinador não sugere este circuito genérico: a prescrição deve considerar saúde, mobilidade e supervisão.'
+            : motivo === 'nivel'
+              ? 'Este HIIT vigoroso é reservado a quem já treina regularmente e tem nível intermediário ou avançado. Para começar ou voltar, progrida primeiro com esforço moderado.'
+              : 'Uma resposta de saúde, dor ou limitação pede avaliação individual antes de sugerir este treino vigoroso.'
   };
 }
 const tem = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);

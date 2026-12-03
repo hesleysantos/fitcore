@@ -12,6 +12,26 @@ const dia = (nome, foco, itens) => ({ nome, foco, itens: itens.map(([ex, series,
 
 export const MODELOS = [
   {
+    // Referência ACSM: 12 movimentos de força, aeróbicos e core em blocos de 30 s, com 10 s de transição; aquecer e priorizar a técnica.
+    // Esta é uma opção vigorosa para quem já tolera exercício vigoroso, não uma promessa de calorias gastas.
+    id: 'hiit-casa', nome: 'HIIT em casa: corpo inteiro', nivel: 2, diasSemana: 2,
+    desc: '12 movimentos de 30 s/10 s, como no guia ACSM. Intermediário e vigoroso: aqueça, mantenha a técnica; com doença ou sintomas, busque avaliação antes.',
+    agenda: [0, 1], dias: [
+      dia('HIIT A', 'Condicionamento de corpo inteiro', [
+        ['agachamento-isometrico-parede', 1, '30', 10], ['corrida-parada-joelho-alto', 1, '30', 10], ['prancha-frontal', 1, '30', 10],
+        ['corrida-parada-calcanhar-gluteo', 1, '30', 10], ['escalador', 1, '30', 10], ['prancha-lateral', 1, '30', 10],
+        ['marcha-parada', 1, '30', 10], ['canoa-isometrica', 1, '30', 10], ['urso-isometrico', 1, '30', 10],
+        ['prancha-reversa', 1, '30', 10], ['prancha-elevacao-perna', 1, '30', 10], ['polichinelo-sem-salto-cronometrado', 1, '30', 10],
+      ]),
+      dia('HIIT B', 'Condicionamento de corpo inteiro', [
+        ['marcha-parada', 1, '30', 10], ['agachamento-isometrico-parede', 1, '30', 10], ['prancha-lateral', 1, '30', 10],
+        ['corrida-parada-calcanhar-gluteo', 1, '30', 10], ['prancha-frontal', 1, '30', 10], ['corrida-parada-joelho-alto', 1, '30', 10],
+        ['prancha-reversa', 1, '30', 10], ['escalador', 1, '30', 10], ['prancha-elevacao-perna', 1, '30', 10],
+        ['canoa-isometrica', 1, '30', 10], ['urso-isometrico', 1, '30', 10], ['polichinelo-sem-salto-cronometrado', 1, '30', 10],
+      ]),
+    ],
+  },
+  {
     id: 'iniciante-corpo-inteiro', nome: 'Iniciante: corpo inteiro', nivel: 1, diasSemana: 3,
     desc: 'Dois treinos (A e B) alternados em 3 dias da semana. Máquinas e movimentos simples para aprender a técnica.',
     agenda: [0, 1, 0], dias: [

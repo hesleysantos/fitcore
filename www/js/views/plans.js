@@ -12,7 +12,7 @@ import { startSession, startFree } from './session.js';
 import { cartaoCombinado } from './combinado.js';
 import { cartaoAvaliacaoDoDia, cartaoAvaliacaoDoPlano } from './avaliacao.js';
 import { semanaEfetiva, podeMarcar, podeMarcarCorrida, corridaPerdidaEm, nomeDoDia, ehFeriado } from '../logic/perdido.js';
-import { botaoNaoTreinei, botaoNaoCorri, linhaNaoTreinado, linhaNaoCorrida, folhaNaoTreinei } from './perdido.js';
+import { botaoNaoTreinei, botaoNaoCorri, linhaNaoTreinado, linhaNaoCorrida, linhaTreinoRetroativo, folhaNaoTreinei, folhaRegistroRetroativo } from './perdido.js';
 import { situacaoDoPlano, cartaoVariacao } from './variacao.js';
 import { registrarTrocaManual } from '../logic/variacao.js';
 import { diasBloqueados } from '../logic/dias-livres.js';
@@ -22,6 +22,7 @@ import { linhasAtividades, botaoOutroTreino, linhasPlanejados } from './esportes
 import { apagarExtra } from '../logic/treino-extra.js';
 import { folhaTrocarDias } from './trocar-dias.js';
 import { gastoDoDia, resumoGastoDoDia } from '../logic/gasto-dia.js';
+import { saudeDoTreinador, avaliarHiit } from '../logic/trainer.js';
 
 const ORDEM_SEMANA = [1, 2, 3, 4, 5, 6, 0];
 const AGENDA_PADRAO = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6], 7: [1, 2, 3, 4, 5, 6, 0] };
@@ -58,17 +59,25 @@ export function planoDeModelo(m) {
 
 function modelsSheet() {
   const list = h('div', { class: 'list' });
+  const hiit = avaliarHiit(saudeDoTreinador(state, dateKey(new Date())).respostas);
+  const avisoHiit = h('div', { class: `note ${hiit.elegivel ? 'info' : 'warn'}`, role: 'status' }, icon(hiit.elegivel ? 'coach' : 'info'), h('div', { class: 'grow' },
+    h('div', { class: 'bold', text: hiit.elegivel ? 'Sugestão do Treinador' : 'Sobre o HIIT' }),
+    h('div', { class: 'small', text: hiit.texto })));
   for (const m of MODELOS) {
+    if (m.id === 'hiit-casa' && !hiit.elegivel) continue;
     list.appendChild(h('button', {
       class: 'item', type: 'button',
-      onClick: () => { const ok = planoDeModelo(m); s.close(); if (ok) toast('Modelo copiado. Você pode editar à vontade.'); refresh(); },
+      onClick: async () => {
+        if (m.id === 'hiit-casa' && !(await confirmSheet({ title: 'Adicionar o HIIT ao seu plano?', text: 'O Treinador sugere este treino vigoroso para seu objetivo de condicionamento. Revise os movimentos e confirme para adicioná-lo ao plano; você pode editar ou remover depois.', okLabel: 'Adicionar HIIT' }))) return;
+        const ok = planoDeModelo(m); s.close(); if (ok) toast('Modelo copiado. Você pode editar à vontade.'); refresh();
+      },
     }, h('div', { class: 'grow' },
       h('div', { class: 't', text: m.nome }),
       h('div', { class: 's', text: m.desc }),
-      h('div', { class: 'row gap-s mt' }, badge(NIVEIS[m.nivel], m.nivel === 1 ? 'ok' : m.nivel === 3 ? 'warn' : ''), badge(plural(m.diasSemana, 'dia por semana', 'dias por semana')), badge(plural(m.dias.length, 'treino', 'treinos')))),
+      h('div', { class: 'row gap-s mt' }, badge(NIVEIS[m.nivel], m.nivel === 1 ? 'ok' : m.nivel === 3 ? 'warn' : ''), badge(plural(m.diasSemana, 'dia por semana', 'dias por semana')), badge(plural(m.dias.length, 'treino', 'treinos')), m.id === 'hiit-casa' ? badge('Sugestão', 'acc') : null)),
     icon('right', 's')));
   }
-  const s = folha({ title: 'Modelos de treino', full: true, body: [h('p', { class: 'muted small', text: 'Escolha um modelo para copiar. Depois você pode trocar exercícios, séries e dias como quiser.' }), list] });
+  const s = folha({ title: 'Modelos de treino', full: true, body: [h('p', { class: 'muted small', text: 'Escolha um modelo para copiar. Depois você pode trocar exercícios, séries e dias como quiser.' }), avisoHiit, list] });
 }
 
 async function novoDoZero() {
@@ -333,7 +342,11 @@ export function plansView() {
       const saiu = ef && ef.foiPara ? plan.dias.find((x) => x.id === plan.agenda[wd]) : null;
       card.appendChild(rotulo('dumbbell', 'Musculação', d || perdido ? null : chipAgenda(wd, null)));
       if (perdido) card.appendChild(linhaNaoTreinado(ef, perdido.nome, refresh, semanaVista === 0));
+      else if (ef && ef.feitoRetroativo) card.appendChild(linhaTreinoRetroativo(ef, refresh));
       else card.appendChild(d ? blocoTreino(d, wd, ef) : h('div', { class: 'small muted', text: saiu ? `${saiu.nome} passou para ${nomeDoDia(ef.foiPara, hojeK)}.` : c || extras.length ? 'Sem musculação neste dia.' : 'Descanso.' }));
+      if (semanaVista < 0 && d && dataDia < hojeK && !perdido && !state.sessions.some((x) => dateKey(new Date(x.inicio)) === dataDia) && P.podeMarcar(state, dataDia, hojeK).pode) {
+        card.appendChild(btn(ef && ef.feitoRetroativo ? 'Editar registro' : 'Registrar se treinei', () => folhaRegistroRetroativo(dataDia, refresh), 'sm plain nao-treinei'));
+      }
     } else if (!c && !extras.length) card.appendChild(h('div', { class: 'small muted', text: 'Descanso.' }));
     // feriado informado pela pessoa: a linha com "Desfazer" no dia
     const dataDia = dateKey(dataDe(wd));

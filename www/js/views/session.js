@@ -610,7 +610,7 @@ export function sessionView() {
       const rem = (work.end - now) / 1000;
       if (rem <= 0) {
         const w = work; setWork(null);
-        tocarAlerta(); vibrate();
+        tocarAlerta(undefined, isIOS() ? 'Fim do intervalo. Próxima etapa.' : ''); vibrate();
         const st = c.itens[w.i] && c.itens[w.i].sets[w.j];
         if (st && !st.ok) {
           mutCur((x) => { x.itens[w.i].sets[w.j].seg = w.total; });

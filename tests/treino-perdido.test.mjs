@@ -110,6 +110,27 @@ test('perdido: backup com marcas inválidas entra limpo e o estado sem o campo g
   assert.deepEqual(store.sanitize(J(dados)).perdidos, dados.perdidos);
 });
 
+test('perdido: registro retroativo de musculação vale por 14 dias, não remaneja e aparece no histórico da semana', () => {
+  const st = estado([dia('a', FULL)], { 2: 'a', 3: 'a' });
+  const hoje = '2026-12-02';
+  const limite = '2026-11-18';
+  const fora = '2026-11-17';
+  assert.equal(P.podeMarcar(st, limite, hoje).pode, true, 'o 14º dia ainda pode ser registrado');
+  assert.equal(P.podeMarcar(st, fora, hoje).motivo, 'fora_da_janela', 'o 15º dia já expirou');
+  const m = P.novaMarca(st, limite, hoje, 'seguir', '2026-12-02T12:00:00.000Z');
+  assert.equal(m.retroativo, true);
+  assert.deepEqual(m.movs, [], 'nunca transfere treino antigo para data futura');
+  const marcados = { ...st, perdidos: P.limparPerdidos([m]) };
+  const sem = P.semanaEfetiva(st.plans[0], marcados.perdidos, P.segundaDe(limite));
+  assert.equal(sem[2].perdido.entrada.retroativo, true, 'a semana anterior conserva a marca no histórico');
+  const feito = P.novaMarcaFeita(st, limite, hoje, '2026-12-02T12:00:00.000Z');
+  assert.equal(feito.retroativoFeito, true);
+  const semanaFeita = P.semanaEfetiva(st.plans[0], [feito], P.segundaDe(limite));
+  assert.equal(semanaFeita[2].diaId, 'a', 'não apaga o treino da agenda');
+  assert.equal(semanaFeita[2].feitoRetroativo, feito, 'o registro aparece como feito, sem inventar uma sessão');
+  assert.equal(P.podeMarcar({ ...st, sessions: [sessao(limite, FULL, 'a')] }, limite, hoje).motivo, 'treinou');
+});
+
 test('perdido: 2 treinos de corpo inteiro (segunda e quinta) — o de segunda passa para terça', () => {
   const st = estado([dia('a', FULL), dia('b', FULL)], { 1: 'a', 4: 'b' });
   const p = P.propor(st, D(0), D(0));
@@ -193,7 +214,7 @@ test('perdido: nunca dois treinos no mesmo dia; treino já feito não muda e con
   assert.equal(P.podeMarcar({ ...st, current: { id: 'x' } }, D(0), D(0)).motivo, 'em_andamento');
   // dia futuro, outra semana e plano criado depois do dia
   assert.equal(P.podeMarcar(st, D(3), D(0)).motivo, 'futuro');
-  assert.equal(P.podeMarcar(st, P.somaDias(SEG, -6), D(0)).motivo, 'outra_semana');
+  assert.ok(P.podeMarcar(st, P.somaDias(SEG, -4), D(0)).pode, 'permite dia agendado da semana anterior dentro da janela de 14 dias');
   const novo = { ...st, plans: [{ ...st.plans[0], criadoEm: inicioEm(D(2)) }] };
   assert.equal(P.podeMarcar(novo, D(0), D(3)).motivo, 'antes_do_plano');
 });
@@ -290,7 +311,7 @@ test('perdido: virada de semana e plano mudado depois da marca', () => {
   const prox = P.semanaEfetiva(st1.plans[0], st1.perdidos, D(7));
   assert.equal(prox[0].diaId, 'a'); assert.equal(prox[3].diaId, 'b'); assert.ok(prox.every((d) => !d.perdido && !d.veioDe));
   // na semana seguinte não dá mais para marcar o dia da semana passada, e o dia de hoje marca normalmente
-  assert.equal(P.podeMarcar(st1, D(3), D(7)).motivo, 'outra_semana');
+  assert.ok(P.podeMarcar(st1, D(3), D(7)).pode, 'a marca continua possível ao virar a semana, dentro de 14 dias');
   assert.ok(P.podeMarcar(st1, D(7), D(7)).pode);
   // a semana passada continua mostrando o que aconteceu
   assert.ok(P.semanaEfetiva(st1.plans[0], st1.perdidos, SEG)[0].perdido);

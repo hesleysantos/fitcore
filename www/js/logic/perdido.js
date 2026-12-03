@@ -137,9 +137,11 @@ export function limparPerdido(x) {
   const feitoEm = diaOk(x.feitoEm) && segundaDe(x.feitoEm) === seg ? x.feitoEm : '';
   // ('livre' = um treino fora do plano)
   const trocadoPor = idStr(x.trocadoPor) && x.trocadoPor !== diaId ? x.trocadoPor : '';
+  const retroativo = x.retroativo === true && !feitoEm && !trocadoPor;
+  const retroativoFeito = x.retroativoFeito === true && !movs.length && !feitoEm && !trocadoPor && !AJUSTES.includes(x.ajuste);
   // ajuste 'descanso': o treino mudou de dia para dar 48 horas aos mesmos músculos de um treino feito antes
   const ajuste = AJUSTES.includes(x.ajuste) && movs.length ? x.ajuste : '';
-  return comMotivo({ tipo: 'musculacao', data: x.data, planId, diaId, movs, em, ...(feitoEm ? { feitoEm } : {}), ...(trocadoPor ? { trocadoPor } : {}), ...(ajuste ? { ajuste } : {}) });
+  return comMotivo({ tipo: 'musculacao', data: x.data, planId, diaId, movs, em, ...(feitoEm ? { feitoEm } : {}), ...(trocadoPor ? { trocadoPor } : {}), ...(ajuste ? { ajuste } : {}), ...(retroativo ? { retroativo: true } : {}), ...(retroativoFeito ? { retroativoFeito: true } : {}) });
 }
 export function limparPerdidos(raw) {
   if (!Array.isArray(raw)) return [];
@@ -187,6 +189,10 @@ export function semanaEfetiva(plan, perdidos, segunda) {
         dias[a].diaId = ''; dias[a].foiPara = e.data;
         dias[i].diaId = e.diaId; dias[i].veioDe = e.de;
       }
+      continue;
+    }
+    if (e.retroativoFeito) {
+      if (ok && e.planId === plan.id && existe(e.diaId) && !dias[i].perdido && dias[i].diaId === e.diaId) dias[i].feitoRetroativo = e;
       continue;
     }
     if (!ok || e.planId !== plan.id || dias[i].perdido || !dias[i].diaId || dias[i].diaId !== e.diaId) continue;
@@ -279,7 +285,8 @@ export function podeMarcar(st, data, hoje, opc = {}) {
   const nao = (motivo) => ({ pode: false, motivo, diaId: '', nome: '' });
   if (!plan || !diaOk(data) || !diaOk(hoje)) return nao('sem_plano');
   if (data > hoje && !(opc && opc.futuro)) return nao('futuro');
-  if (segundaDe(data) !== segundaDe(hoje)) return nao('outra_semana');
+  const diasAtras = Math.floor((Date.parse(hoje + 'T12:00:00Z') - Date.parse(data + 'T12:00:00Z')) / DIA_MS);
+  if (data < hoje && diasAtras > 14) return nao('fora_da_janela');
   const dia = treinoDoDia(st, data);
   if (!dia || dia.perdido) return nao(dia && dia.perdido ? 'marcado' : 'sem_treino');
   if (!dia.diaId) return nao('sem_treino');
@@ -561,10 +568,26 @@ export function reajustarDepoisDaCorrida(st, registro, hoje) {
 // A marca a gravar: 'mover' (a proposta, se houver) ou 'seguir'. `em` = ISO de agora. null se não dá para marcar.
 // `opc.para`: o dia escolhido (o mesmo de propor); `opc.motivo`: uma chave de MOTIVOS, guardada na marca.
 export function novaMarca(st, data, hoje, escolha, em, opc = {}) {
+  const diasAtras = diaOk(data) && diaOk(hoje) ? Math.floor((Date.parse(hoje + 'T12:00:00Z') - Date.parse(data + 'T12:00:00Z')) / DIA_MS) : 0;
+  if (data < hoje && diasAtras > 0) {
+    const base = podeMarcar(st, data, hoje, opc);
+    if (!base.pode) return null;
+    const plan = planoAtivo(st);
+    return limparPerdido({ tipo: 'musculacao', data, planId: plan.id, diaId: base.diaId, movs: [], em, motivo: opc && opc.motivo, retroativo: true });
+  }
   const p = propor(st, data, hoje, opc);
   if (!p.pode) return null;
   const plan = planoAtivo(st);
   return limparPerdido({ tipo: 'musculacao', data, planId: plan.id, diaId: p.diaId, movs: escolha === 'mover' ? p.movs : [], em, motivo: opc && opc.motivo });
+}
+
+// Registro retroativo de presença: não inventa séries nem quilogramas; só informa ao Treinador que o treino foi feito.
+export function novaMarcaFeita(st, data, hoje, em) {
+  if (!diaOk(data) || data >= hoje) return null;
+  const base = podeMarcar(st, data, hoje);
+  if (!base.pode) return null;
+  const plan = planoAtivo(st);
+  return limparPerdido({ tipo: 'musculacao', data, planId: plan.id, diaId: base.diaId, movs: [], em, retroativoFeito: true });
 }
 
 // Para que dias desta semana o treino perdido de `data` pode ir: de hoje (ou de amanhã, se o perdido é o de hoje) até

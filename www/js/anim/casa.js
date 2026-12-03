@@ -469,6 +469,7 @@ export const ANIMS_CASA = {
   'marcha-parada': [marchaParada],
   'afundo-salto-alternado': [afundoSalto],
   'polichinelo-sem-salto': [polichineloSemSalto],
+  'polichinelo-sem-salto-cronometrado': [polichineloSemSalto],
   'salto-lateral-alternado': [saltoLateral],
   'caminhada-minhoca': [minhoca],
   'agachamento-na-cadeira': [agachamentoCadeira],

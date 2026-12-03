@@ -52,6 +52,21 @@ const TABS = [
 const root = document.getElementById('app');
 let cleanup = null;
 let lastPath = null;
+let avisoDescansoTimer = 0;
+
+window.addEventListener('fitcore:descanso-terminado', () => {
+  if (!state.current) return;
+  let aviso = document.getElementById('aviso-descanso-global');
+  if (!aviso) {
+    aviso = h('div', { class: 'aviso-descanso-global', id: 'aviso-descanso-global', role: 'status', 'aria-live': 'assertive' },
+      h('strong', { text: 'Descanso terminado · hora da próxima série' }),
+      btn('Voltar ao treino', () => { location.hash = '#/sessao'; }, 'sm primary'),
+      btn('Fechar', () => { aviso.remove(); clearTimeout(avisoDescansoTimer); }, 'sm ghost'));
+    document.body.appendChild(aviso);
+  }
+  clearTimeout(avisoDescansoTimer);
+  avisoDescansoTimer = setTimeout(() => aviso.remove(), 8000);
+});
 
 function applyTheme() {
   const t = state.settings.tema;

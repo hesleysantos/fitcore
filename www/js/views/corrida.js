@@ -7,7 +7,7 @@ import { respostasParaEntrevista } from '../logic/saude.js';
 import { diasSemCorrida, aplicarDiasNosTreinos, limparDiasAntigos } from '../logic/dias-livres.js';
 import { cartaoDores } from './dor.js';
 import { barChart } from './charts.js';
-import { keepAwake, unlockAudio, beep, tocarAlerta, vibrate, manterNoFundo } from '../device.js';
+import { keepAwake, unlockAudio, beep, tocarAlerta, vibrate, manterNoFundo, isIOS } from '../device.js';
 // cronômetro da corrida rodando: tela ligada e, em segundo plano, o app continua vivo para apitar nas trocas (device.js)
 const cronLigado = (on) => { keepAwake(on); manterNoFundo('corrida', on); };
 import { buscarFaq } from '../data/knowledge.js';
@@ -661,7 +661,7 @@ function cronometro(data, treino, aoTerminar, esteira = null, intervalosManuais 
       return;
     }
     iniciarPasso(t);
-    if (aviso) { beep(passos[cron.i].tipo === 'forte' || passos[cron.i].tipo === 'correr' ? 2 : 1); vibrate(); }
+    if (aviso) { beep(passos[cron.i].tipo === 'forte' || passos[cron.i].tipo === 'correr' ? 2 : 1); if (isIOS()) tocarAlerta(undefined, 'Troque de etapa'); vibrate(); }
   }
   // a página ficou fechada ou parada: põe o cronômetro na etapa em que ele estaria agora, sem apitar por cada troca perdida
   function alcancar() {

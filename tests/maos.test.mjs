@@ -26,6 +26,31 @@ test('mãos: toda animação tem uma pegada válida em todos os instantes, e o d
   }
 });
 
+test('motor: esqueleto, articulações e formas permanecem válidos durante o ciclo inteiro', () => {
+  const distancia = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (const ex of EXERCICIOS) {
+    const anim = animFor(ex);
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40;
+      const { J, view } = juntasEm(anim, t);
+      for (const [nome, p] of Object.entries(J)) if (Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === 'number')) {
+        assert.ok(p.every(Number.isFinite) && p.every((n) => Math.abs(n) < 260), `${ex.id} t=${t} articulação ${nome}: ${p}`);
+      }
+      const lados = view === 'side' ? [['sh', 'elN'], ['elN', 'wrN'], ['hip', 'knN'], ['knN', 'anN']] : [['shR', 'elR'], ['elR', 'wrR'], ['hjR', 'knR'], ['knR', 'anR']];
+      for (const [a, b] of lados) {
+        const d = distancia(J[a], J[b]);
+        // Em vista frontal, a projeção 2D pode encurtar um segmento orientado em profundidade;
+        // ainda exigimos distância positiva e limitada, sem tratar o desenho como prova biomecânica.
+        assert.ok(d >= 0 && d < 36, `${ex.id} t=${t} segmento ${a}-${b}: ${d}`);
+      }
+      for (const forma of renderFrame(anim, {}, t)) {
+        for (const [chave, valor] of Object.entries(forma)) if (typeof valor === 'number') assert.ok(Number.isFinite(valor), `${ex.id} t=${t} forma ${chave}: ${valor}`);
+        if (forma.d) assert.ok(!/NaN|undefined|Infinity/.test(forma.d), `${ex.id} t=${t} caminho SVG inválido`);
+      }
+    }
+  }
+});
+
 test('mãos: apoiadas no chão, no banco e na parede ficam espalmadas', () => {
   for (const id of ['flexao-de-bracos', 'flexao-de-bracos-joelhos', 'prancha-frontal', 'coice-quatro-apoios']) {
     for (const t of [0, 1]) { const g = pg(id, t); assert.equal(g.N.m, 'aberta', `${id} t=${t}`); assert.equal(g.F.m, 'aberta', `${id} t=${t}`); }

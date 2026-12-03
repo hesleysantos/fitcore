@@ -131,7 +131,12 @@ export function passoPerdido(ctx, antes = [], detalhes = [], refs = []) {
   try { p = P.propor(ctx.st, data, ctx.hoje, futuro); } catch { p = { pode: false, motivo: '' }; }
   if (!p.pode) return semTreinoNoDia(p.motivo, data, ctx.hoje);
   const texto = [...antes];
-  if (diaValido(ctx.quer)) {
+  const retroativo = data < ctx.hoje;
+  if (retroativo) {
+    // Datas passadas recebem apenas um registro de presença ou falta; nunca propomos remanejar a agenda encerrada.
+    p = { ...p, movs: [], titulo: 'Registrar como foi esse treino?', texto: 'O registro “Não treinei” deixa a agenda passada como estava. O Treinador considera isso na próxima avaliação, junto com seu objetivo e suas condições.' };
+  }
+  if (!retroativo && diaValido(ctx.quer)) {
     let o = null;
     try { o = P.opcoesDeDia(ctx.st, data, ctx.hoje, futuro); } catch { o = null; }
     const d = o && o.dias.find((x) => x.data === ctx.quer);
@@ -156,7 +161,7 @@ export function passoPerdido(ctx, antes = [], detalhes = [], refs = []) {
     det.push('Cansaço alto por mais de uma semana pede treinos mais leves ou descanso; com queda de rendimento por mais de 4 semanas, um médico.');
     rf.push(...P.REFS_CANSACO);
   }
-  const mover = p.movs.length ? acaoMarcar(p, 'mover', ctx.hoje, data, motivo) : null;
+  const mover = !retroativo && p.movs.length ? acaoMarcar(p, 'mover', ctx.hoje, data, motivo) : null;
   const seguir = acaoMarcar(p, 'seguir', ctx.hoje, data, motivo);
   const naoRepor = motivo === 'cansaco' || motivo === 'doente';
   return {

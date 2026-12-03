@@ -109,6 +109,7 @@ export function folhaNaoTreinei(data, aoMudar, opc = {}) {
   // `opc.futuro`: um dia desta semana que ainda não chegou (feriado marcado antes)
   const fut = { futuro: !!opc.futuro };
   if (!P.podeMarcar(state, data, hoje, fut).pode) { toast('Este treino não pode ser marcado agora.'); return; }
+  const retroativo = data < hoje;
   const r = { motivo: P.MOTIVOS[opc.motivo] ? opc.motivo : '', alvo: '', escolheu: false };
   const corpo = h('div', { class: 'col gap-s', id: 'folha-nao-treinei' });
   const titulo = r.motivo === 'feriado' ? `Feriado ${data === hoje ? 'hoje' : P.DIAS[P.diaDaSemana(data)]}: a academia não abre` : data === hoje ? 'Não vai treinar hoje?' : data > hoje ? `Não vai treinar ${P.DIAS[P.diaDaSemana(data)]}?` : `Não treinou ${P.DIAS[P.diaDaSemana(data)]}?`;
@@ -117,9 +118,9 @@ export function folhaNaoTreinei(data, aoMudar, opc = {}) {
     const m = P.novaMarca(state, data, hoje, escolha, new Date().toISOString(), { ...fut, para: escolha === 'mover' ? r.alvo : '', motivo: r.motivo });
     s.close();
     if (!m || (escolha === 'mover' && !m.movs.length)) { toast('Não foi possível marcar este treino.'); return; }
-    update((st) => { st.perdidos = P.limparPerdidos([...(st.perdidos || []), m]); comFeriado(st, r.motivo, data); });
+    update((st) => { st.perdidos = P.limparPerdidos([...(st.perdidos || []).filter((e) => !(e.tipo === 'musculacao' && e.data === m.data && e.planId === m.planId)), m]); comFeriado(st, r.motivo, data); });
     const nome = P.planoAtivo(state).dias.find((x) => x.id === m.diaId);
-    toast(m.movs.length ? `${nome ? nome.nome : 'O treino'} passou para ${P.nomeDoDia(m.movs[0].para, hoje)}.` : `Marcado. O treino volta ${P.naProxima(data)}.`);
+    toast(m.retroativo ? 'Registro adicionado ao histórico do Treinador.' : m.movs.length ? `${nome ? nome.nome : 'O treino'} passou para ${P.nomeDoDia(m.movs[0].para, hoje)}.` : `Marcado. O treino volta ${P.naProxima(data)}.`);
     if (aoMudar) aoMudar();
   };
   const escolherMotivo = (k) => {
@@ -132,6 +133,13 @@ export function folhaNaoTreinei(data, aoMudar, opc = {}) {
     if (!corpo.isConnected) return;
     clear(corpo);
     if (!r.motivo) { perguntaMotivo(corpo, MOTIVOS_MUSC, escolherMotivo); return; }
+    if (retroativo) {
+      corpo.appendChild(linhaMotivo(r.motivo, () => { r.motivo = ''; desenhar(); }));
+      corpo.appendChild(h('p', { class: 'bold', text: 'Registrar como não treinado?' }));
+      corpo.appendChild(h('p', { class: 'small muted', text: 'Este registro fica no histórico do Treinador para avaliar sua frequência e o que faz sentido ajustar nos próximos treinos. Um treino antigo não será transferido para outra data.' }));
+      corpo.appendChild(btn('Marcar como não treinado', () => gravar('seguir'), 'primary block', 'check'));
+      return;
+    }
     const o = P.opcoesDeDia(state, data, hoje, fut);
     if (!o.pode) { s.close(); toast('Este treino não pode ser marcado agora.'); return; }
     // doente sem o problema contado: não propõe repor (o app não sabe quando ele passa)
@@ -169,6 +177,28 @@ export function folhaNaoTreinei(data, aoMudar, opc = {}) {
     corpo.appendChild(porQue(l, [...extra.refs, ...refs]));
   }
   desenhar();
+}
+
+export function folhaRegistroRetroativo(data, aoMudar) {
+  const hoje = hojeK(), corpo = h('div', { class: 'col gap-s' });
+  if (!P.podeMarcar(state, data, hoje).pode) { toast('Este treino não pode ser alterado.'); return; }
+  const s = folha({ title: `Registro de ${P.DIAS[P.diaDaSemana(data)]}`, body: corpo });
+  corpo.appendChild(h('p', { class: 'small muted', text: 'Você pode corrigir se treinou ou não. Um treino marcado como feito entra na frequência do Treinador, sem criar séries ou calorias que não foram registradas.' }));
+  corpo.appendChild(btn('Marcar como treinei', () => {
+    const m = P.novaMarcaFeita(state, data, hoje, new Date().toISOString());
+    if (!m) { s.close(); toast('Não foi possível registrar este treino.'); return; }
+    update((st) => { st.perdidos = P.limparPerdidos([...(st.perdidos || []).filter((e) => !(e.tipo === 'musculacao' && e.data === data && e.planId === m.planId)), m]); });
+    s.close(); toast('Treino registrado no histórico do Treinador.'); if (aoMudar) aoMudar();
+  }, 'primary block', 'check'));
+  corpo.appendChild(btn('Marcar como não treinei', () => { s.close(); folhaNaoTreinei(data, aoMudar); }, 'block ghost'));
+}
+
+export function linhaTreinoRetroativo(dia, aoMudar) {
+  const e = dia.feitoRetroativo;
+  return h('div', { class: 'treino row feito-retroativo', 'data-treino-feito-retroativo': dia.data },
+    h('div', { class: 'grow' }, h('div', { class: 'row gap-s' }, h('span', { class: 'bold', text: 'Treino do plano' }), badge('Treinei', 'ok')),
+      h('div', { class: 'small muted', text: 'Registrado depois, sem séries detalhadas.' })),
+    btn('Desfazer', () => desfazerMarca(e, aoMudar), 'sm ghost nao-treinei'));
 }
 // o treino de hoje numa versão de cerca de 30 minutos (logic/chat/treino.js, versaoCurta): { planId, diaId, itens, minutos } ou null
 function treinoCurto(hoje) {
@@ -311,10 +341,10 @@ export function linhaNaoTreinado(dia, nome, aoMudar, podeDesfazer = true) {
   }
   const plan = (state.plans || []).find((p) => p.id === e.planId);
   const outro = e.trocadoPor === 'livre' ? 'um treino livre' : e.trocadoPor && plan ? 'o ' + ((plan.dias.find((d) => d.id === e.trocadoPor) || {}).nome || 'outro treino') : '';
-  return h('div', { class: 'treino row perdido', 'data-perdido': dia.data, ...(dia.perdido.entrada.motivo ? { 'data-motivo': dia.perdido.entrada.motivo } : {}) },
+  return h('div', { class: 'treino row perdido', 'data-perdido': dia.data, ...(dia.perdido.entrada.motivo ? { 'data-motivo': dia.perdido.entrada.motivo } : {}), ...(e.retroativo ? { 'data-retroativo': 'true' } : {}) },
     h('div', { class: 'grow' },
-      h('div', { class: 'row gap-s' }, h('span', { class: 'bold', text: nome }), outro ? badge('Trocado', 'acc') : badge('Não treinado', 'warn')),
-      h('div', { class: 'small muted', text: (outro ? `Você fez ${outro} no lugar. ` : '') + comMotivo(dia.perdido.entrada, para ? `Passou para ${P.nomeDoDia(para, hoje)}.` : `Volta ${P.naProxima(dia.data)}.`) })),
+      h('div', { class: 'row gap-s' }, h('span', { class: 'bold', text: nome }), outro ? badge('Trocado', 'acc') : badge(e.retroativo ? 'Registrado depois' : 'Não treinado', 'warn')),
+      h('div', { class: 'small muted', text: (outro ? `Você fez ${outro} no lugar. ` : '') + comMotivo(dia.perdido.entrada, e.retroativo ? 'Registro retroativo no histórico do Treinador.' : para ? `Passou para ${P.nomeDoDia(para, hoje)}.` : `Volta ${P.naProxima(dia.data)}.`) })),
     podeDesfazer ? btn('Desfazer', () => desfazerMarca(dia.perdido.entrada, aoMudar), 'sm ghost nao-treinei') : null);
 }
 // Linha da corrida marcada como não feita (ou que mudou de dia)

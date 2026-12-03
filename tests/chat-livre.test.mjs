@@ -78,6 +78,19 @@ test('entidades: exercício do plano, ambíguo, fora do plano; parte do corpo, m
   assert.deepEqual(numerosDoTexto('tenho meia hora e 3 series'), [{ n: 30, unidade: 'min' }, { n: 3, unidade: 'series' }]);
 });
 
+test('os três chats entendem pedidos comuns; a corrida responde a data prevista da prova', () => {
+  const falaTreino = M.responder('por que meu treino mudou de dia?', 'treinador', ctxDe(ADULTO, 'treinador'));
+  assert.equal(falaTreino.assunto, 'explicar');
+  const falaNutri = M.responder('posso trocar o jantar?', 'nutri', ctxDe(ADULTO, 'nutri'));
+  assert.equal(falaNutri.assunto, 'nutri-trocar');
+
+  const stProva = estado({ extra: { run: { answers: { ...CORRIDA, objetivo: 'prova', distancia: '5', semanasProva: 12, temAlvo: 'nao' }, aceitoEm: '2026-11-02T10:00:00.000Z', inicio: '2026-11-02', pausadoEm: '' } } });
+  const p = conversar('corrida', ['quando é minha prova?'], stProva)[0];
+  assert.equal(p.assunto, 'corrida-data-prova');
+  assert.match(p.texto.join(' '), /prova está previsto para .*\d{2}\/\d{2}/i);
+  assert.equal(typeof p.data, 'string');
+});
+
 // ---------- o exercício citado ----------
 test('"posso aumentar o peso no supino?": pergunta qual supino e responde sobre AQUELE exercício, com perguntas relacionadas', () => {
   const [a, b, c, d] = conversar('treinador', ['posso aumentar o peso no supino?', '#Supino inclinado', '@Como faz', 'e no stiff?']);
@@ -142,10 +155,10 @@ test('por quê: dia que mudou, treino mais leve, séries e o exercício; recomen
   assert.match(d.texto[0], /nenhum treino mudou|O que mudou/);
   // "Não treinei" na segunda (sem tempo), com o treino passado para outro dia: a mesma marca da folha
   const m = P.novaMarca(ADULTO, '2026-11-16', TER, 'mover', '2026-11-16T20:00:00.000Z', { futuro: false, motivo: 'tempo' });
-  assert.ok(m && m.movs.length, 'marca de teste');
+  assert.ok(m && m.retroativo && !m.movs.length, 'marca retroativa não deve mover a agenda passada');
   const comMarca = estado({ extra: { perdidos: [m] } });
   const [d2] = conversar('treinador', ['por que mudou o dia do meu treino?'], comMarca);
-  assert.ok(d2.texto.some((t) => /Não treinei/.test(t)), d2.texto.join(' | '));
+  assert.ok(d2.texto.some((t) => /não feito|Não treinei/i.test(t)), d2.texto.join(' | '));
   const [s] = conversar('treinador', ['por que eu tenho 3 series de stiff?']);
   assert.equal(s.assunto, 'explicar');
   assert.ok(s.texto.some((t) => /^Stiff com halteres: 3 séries/.test(t)), s.texto.join(' | '));

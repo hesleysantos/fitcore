@@ -110,6 +110,7 @@ export const EQUIPAMENTOS = {
   medicine_ball: { nome: 'Medicine ball', cat: 'acessorios' },
   roda_abdominal: { nome: 'Roda abdominal', cat: 'acessorios' },
   elastico: { nome: 'Elástico / mini band', cat: 'acessorios' },
+  peso_caseiro: { nome: 'Peso improvisado (garrafas ou mochila)', cat: 'acessorios' },
   corda_pular: { nome: 'Corda de pular', cat: 'acessorios' },
   corda_naval: { nome: 'Corda naval', cat: 'acessorios' },
   treno: { nome: 'Trenó (sled)', cat: 'acessorios' },

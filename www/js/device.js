@@ -71,18 +71,20 @@ export function beep(times = 2) {
   try {
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     const t0 = ctx.currentTime + 0.02;
+    const limite = saidaForte(ctx);
     for (let i = 0; i < times; i++) {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = 'sine';
       o.frequency.value = 880;
       g.gain.setValueAtTime(0.0001, t0 + i * 0.28);
-      g.gain.exponentialRampToValueAtTime(0.4, t0 + i * 0.28 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.7, t0 + i * 0.28 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.28 + 0.2);
-      o.connect(g); g.connect(ctx.destination);
+      o.connect(g); g.connect(limite || ctx.destination);
       o.start(t0 + i * 0.28);
       o.stop(t0 + i * 0.28 + 0.22);
     }
+    if (limite) setTimeout(() => { try { limite.disconnect(); } catch { /* já desconectado */ } }, times * 280 + 500);
   } catch { /* sem áudio */ }
 }
 
@@ -351,6 +353,7 @@ export function alertaDoDescanso(fim) {
   // a faixa já toca o som no fim (e, em segundo plano, é ela que toca): não repete
   if (!(faixaFim === fim && faixaTocando())) tocarAlerta(state.settings.somAlerta, 'Descanso terminado');
   vibrate();
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('fitcore:descanso-terminado', { detail: { fim } }));
   if (document.visibilityState !== 'visible') notificar('Descanso terminado', { body: 'Hora da próxima série.', renotify: true, silent: !state.settings.som, vibrate: state.settings.vibrar ? [220, 120, 220] : undefined, requireInteraction: true });
 }
 function vigiar() {

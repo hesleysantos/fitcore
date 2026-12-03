@@ -44,7 +44,7 @@ test('todas as perguntas da entrevista estão cobertas por este arquivo', () => 
   assert.deepEqual(opcoes('semTreino'), ['1', '2', '3', '4', '5', '6', '0', 'nenhum']);
   assert.deepEqual(opcoes('tempo'), ['30', '45', '60', '75']);
   assert.deepEqual(opcoes('local'), ['completa', 'minha', 'halteres', 'corporal']);
-  assert.deepEqual(opcoes('extras'), ['elastico', 'bola_suica', 'caixa', 'banco_inclinado', 'barra_fixa', 'kettlebell', 'trx', 'corda_pular', 'bicicleta', 'esteira', 'escada', 'nenhum']);
+  assert.deepEqual(opcoes('extras'), ['elastico', 'peso_caseiro', 'bola_suica', 'caixa', 'banco_inclinado', 'barra_fixa', 'kettlebell', 'trx', 'corda_pular', 'bicicleta', 'esteira', 'escada', 'nenhum']);
   assert.deepEqual(opcoes('limitacoes'), ['ombro', 'joelho', 'lombar', 'cervical', 'cotovelo', 'punho', 'quadril', 'tornozelo', 'nenhuma']);
   assert.deepEqual(opcoes('condicoes'), ['hipertensao', 'cardiaco', 'diabetes', 'renal', 'gestante', 'posparto', 'transtorno', 'cronica', 'nenhuma']);
   assert.deepEqual(opcoes('triagem'), ['dor_peito', 'falta_ar', 'falta_ar_deitado', 'palpitacao', 'tontura', 'tornozelos', 'perna', 'sopro', 'cansaco', 'osseo', 'medico', 'nenhum']);

@@ -16,7 +16,7 @@
 import * as P from '../perdido.js';
 import { temCorrida } from '../combinado.js';
 import { doresAtivas } from '../dor.js';
-import { planoAtual, treinoDoDia as corridaDoDia, alertas, naoMedeDe, podeTodoDiaDe, analiseRecente, fmtFaixa, textoBloco } from '../corrida.js';
+import { planoAtual, treinoDoDia as corridaDoDia, alertas, naoMedeDe, podeTodoDiaDe, analiseRecente, fmtFaixa, fmtDia, textoBloco } from '../corrida.js';
 import { corridaDeHoje, corridaChave, treinoDeHoje, passoJuntar, passoDor, acaoNaoCorrer, passoSemana, diaDe, cap } from './treino.js';
 import { faqDe, nomeDia, noDia, diaValido, segundaDa, somaDia, impedimento } from './comum.js';
 import { FAQ_CORRIDA, TIPOS_TREINO } from '../../data/corrida.js';
@@ -82,6 +82,23 @@ export function passoCorridaDoDia(ctx) {
     out.proximo = (v, c) => (v === 'ritmo' ? passoRitmo({ ...c, data }) : v === 'mover' ? passoMover({ ...c, data, de: data }) : passoSemana({ ...c, data }, 'corrida'));
   }
   return out;
+}
+function passoDataProva(ctx) {
+  let pl = null;
+  try { pl = planoAtual(ctx.st, ctx.hoje); } catch { /* entrevista ainda incompleta */ }
+  const prova = pl && pl.prova;
+  if (!prova || !diaValido(prova.data)) return {
+    texto: ['Não há uma prova com data marcada no plano atual. A entrevista da corrida está configurada para preparar distância e condicionamento, mas não definiu uma prova final.'],
+    ir: [{ rotulo: 'Ver o plano de corrida', rota: 'corrida' }, { rotulo: 'Editar entrevista', abrir: 'corrida-entrevista' }],
+  };
+  const objetivoProva = pl.perfil && pl.perfil.objetivo === 'prova';
+  const nome = objetivoProva ? 'prova' : 'desafio final do plano';
+  return {
+    texto: [`O ${nome} está previsto para ${fmtDia(prova.data)}${prova.distKm ? ` (${String(prova.distKm).replace('.', ',')} km)` : ''}. Essa é a data de encerramento calculada pelo plano atual.`],
+    detalhes: ['Se você mudar a entrevista, reiniciar ou pausar o plano, a data pode mudar. Confira o calendário da corrida antes de se inscrever em uma prova externa.'],
+    data: prova.data,
+    ir: [{ rotulo: 'Ver o calendário', rota: 'corrida' }],
+  };
 }
 // "Qual o tempo das acelerações?", "como faço os tiros?": cada parte do treino do dia, na ordem, e o que é cada uma
 const ACEL_GERAL = 'As acelerações são trechos de 15 segundos, rápidos e soltos, com 1 minuto de caminhada entre eles, no fim de uma rodagem leve.';
@@ -475,6 +492,13 @@ export const INTENCOES = [
     palavras: ['qual correr', 'correr dia', 'tenho correr', 'tem correr', 'quanto correr', 'quantos km', 'quantos quilometro', '!distancia', 'quanto tempo correr', 'tempo correr', 'duracao correr', 'quanto tempo dura', 'quanto dura', 'treino correr', 'qual treino', 'treino amanha', 'treino dia', 'programado', 'quanto tempo', 'vou correr quanto', 'qual e treino'],
     disponivel: comPlano,
     inicio: passoCorridaDoDia,
+  },
+  {
+    id: 'corrida-data-prova', coach: 'corrida', titulo: 'Quando é minha prova?', resumo: 'a data da prova ou do desafio final',
+    palavras: ['prova', 'quando minha prova', 'quando e minha prova', 'quando vai ser minha prova', 'data da prova', 'data prova', 'que dia minha prova', 'qual dia minha prova', 'quando corro a prova', 'quando termina meu plano de corrida'],
+    bonus: (i) => (/\b(quando|data|dia)\b/.test(i.texto) && /\b(prova|desafio)\b/.test(i.texto) ? 4 : 0),
+    disponivel: (ctx) => temCorrida(ctx && ctx.st),
+    inicio: passoDataProva,
   },
   {
     id: 'ritmo', coach: 'corrida', titulo: 'Qual o meu ritmo (pace)', resumo: 'o ritmo da corrida de hoje', resumoNoDia: 'o ritmo da corrida', data: true,

@@ -56,6 +56,7 @@ const M = {
   'rotacao-externa-ombro-elastico': [U.externalRotation, { tool: 'band' }],
   'desenvolvimento-landmine-unilateral': [U.landminePress],
   // TRÍCEPS
+  'rosca-biceps-peso-caseiro': [U.curl, { tool: 'db' }],
   'triceps-pulley-barra-reta': [U.pushdown],
   'triceps-pulley-corda': [U.pushdown, { rope: true }],
   'triceps-pulley-inverso': [U.pushdown, { pega: 'supinada' }],

@@ -889,7 +889,7 @@ test('robustez: respostas incompletas ou estranhas e academia indefinida não qu
 test('modelos prontos: exercícios existentes, doses válidas, duração plausível e equilíbrio entre os grupos', () => {
   const F = new Falhas();
   const AGORA = Date.parse('2026-11-10T18:00:00.000Z');
-  assert.equal(MODELOS.length, 9);
+  assert.equal(MODELOS.length, 10);
   for (const m of MODELOS) {
     assert.ok(m.agenda.length === m.diasSemana, `${m.id}: agenda (${m.agenda.length}) difere de diasSemana (${m.diasSemana})`);
     assert.ok(m.agenda.length >= 2 && m.agenda.length <= 6);
@@ -925,9 +925,9 @@ test('modelos prontos: exercícios existentes, doses válidas, duração plausí
           if (lo > hi || lo < 5 || hi > 30) F.add('repetições fora de 5–30 no modelo', `${m.id}: ${it.ex} = ${it.reps}`);
           if (m.nivel === 1 && lo < 8) F.add('modelo iniciante com menos de 8 repetições', `${m.id}: ${it.ex} = ${it.reps}`);
           // compostos descansam pelo menos tanto quanto os isolados (ACSM 2009)
-          if (ex.tipo === 'composto' && ex.grupo !== 'abdomen' && ex.padrao !== 'cardio' && it.descanso < 60) F.add('composto com menos de 60 s de descanso no modelo', `${m.id}: ${it.ex} = ${it.descanso}`);
+          if (m.id !== 'hiit-casa' && ex.tipo === 'composto' && ex.grupo !== 'abdomen' && ex.padrao !== 'cardio' && it.descanso < 60) F.add('composto com menos de 60 s de descanso no modelo', `${m.id}: ${it.ex} = ${it.descanso}`);
         }
-        if (it.descanso < 30 || it.descanso > 180) F.add('descanso fora de 30–180 s no modelo', `${m.id}: ${it.ex} = ${it.descanso}`);
+        if ((m.id === 'hiit-casa' ? it.descanso !== 10 : it.descanso < 30) || it.descanso > 180) F.add('descanso fora da faixa do modelo', `${m.id}: ${it.ex} = ${it.descanso}`);
       }
       const min = duracaoMin(d);
       if (min < 15 || min > 80) F.add('duração do treino do modelo fora de 15–80 min', `${m.id} / ${d.nome}: ${Math.round(min)} min`);
@@ -948,23 +948,41 @@ test('modelos prontos: exercícios existentes, doses válidas, duração plausí
     const rot = `${m.id}: ${Object.keys(g).map((k) => `${k}=${d[k]}/${g[k]}`).join(' ')}`;
     // Sem aparelhos não existe exercício de puxar no catálogo: o modelo "peso-corporal" avisa isso na descrição e é o
     // único dispensado da conferência entre peito e costas (o alerta da Evolução continua valendo para quem o segue).
-    if (g.peito >= 6 && g.costas < g.peito * 0.67) F.add('modelo empurra mais do que puxa', rot);
-    if (g.quadriceps >= 6 && g.posteriores + g.gluteos * 0.5 < g.quadriceps * 0.5) F.add('modelo com frente de coxa muito acima da parte de trás', rot);
+    if (m.id !== 'hiit-casa' && g.peito >= 6 && g.costas < g.peito * 0.67) F.add('modelo empurra mais do que puxa', rot);
+    if (m.id !== 'hiit-casa' && g.quadriceps >= 6 && g.posteriores + g.gluteos * 0.5 < g.quadriceps * 0.5) F.add('modelo com frente de coxa muito acima da parte de trás', rot);
     // teto de séries diretas do nível (o mesmo do Treinador); o grupo em foco do modelo "glúteos e pernas" vai até 20
     for (const k of Object.keys(g)) {
       const teto = TETO[m.nivel];
       if (d[k] > teto) F.add('modelo com séries diretas acima do teto do nível', `${k} > ${teto}: ${rot}`);
       if (g[k] > teto * 1.5) F.add('modelo com séries totais acima de 1,5× o teto', `${k}: ${rot}`);
     }
-    for (const k of ['peito', 'costas', 'quadriceps', 'ombros', 'gluteos']) if (g[k] < 4) F.add('modelo com grupo grande abaixo de 4 séries semanais', `${k}: ${rot}`);
-    if (g.posteriores < 4) F.add('modelo com posteriores de coxa abaixo de 4 séries semanais', rot);
+    if (m.id !== 'hiit-casa') {
+      for (const k of ['peito', 'costas', 'quadriceps', 'ombros', 'gluteos']) if (g[k] < 4) F.add('modelo com grupo grande abaixo de 4 séries semanais', `${k}: ${rot}`);
+      if (g.posteriores < 4) F.add('modelo com posteriores de coxa abaixo de 4 séries semanais', rot);
+    } else {
+      for (const d of m.dias) for (const it of d.itens) if (EX_POR_ID.get(it.ex)?.registro !== 'segundos' || it.reps !== '30' || it.descanso !== 10) F.add('HIIT deve manter os intervalos cronometrados 30/10', `${d.nome}: ${it.ex}`);
+    }
     const dicas = analisar(st, AGORA).dicas.map((x) => x.id);
-    for (const ruim of ['empurra-puxa', 'frente-tras']) if (dicas.includes(ruim)) F.add('modelo dispara alerta de desequilíbrio', `${m.id}: ${ruim}`);
-    if (dicas.some((x) => x.startsWith('muito-'))) F.add('modelo dispara alerta de excesso de séries', m.id);
+    if (m.id !== 'hiit-casa') {
+      for (const ruim of ['empurra-puxa', 'frente-tras']) if (dicas.includes(ruim)) F.add('modelo dispara alerta de desequilíbrio', `${m.id}: ${ruim}`);
+      if (dicas.some((x) => x.startsWith('muito-'))) F.add('modelo dispara alerta de excesso de séries', m.id);
+    }
     if (/circuito/i.test(m.desc + m.dias.map((x) => x.nome).join(' '))) F.add('modelo chamado de circuito sem ser circuito', m.id);
   }
   assert.match(MODELOS.find((m) => m.id === 'casa-halteres').desc, /banco com encosto/);
+  const hiit = MODELOS.find((m) => m.id === 'hiit-casa');
+  assert.ok(hiit && hiit.dias.length === 2, 'modelo HIIT disponível duas vezes por semana');
+  assert.ok(hiit.dias.every((d) => d.itens.length === 12 && d.itens.every((it) => EX_POR_ID.get(it.ex)?.registro === 'segundos' && it.reps === '30' && it.descanso === 10)), 'HIIT usa 12 movimentos cronometrados 30/10');
   F.confere('modelos');
+});
+
+test('treino em casa: rosca de bíceps só aparece se a pessoa marcar peso improvisado', () => {
+  const respostas = { ...base, local: 'corporal', foco: ['biceps'], extras: ['peso_caseiro'] };
+  const comPeso = gerarPlano(respostas, GYM_ALL, 0);
+  assert.ok(comPeso?.dias.some((d) => d.itens.some((it) => it.ex === 'rosca-biceps-peso-caseiro')));
+  const semPeso = gerarPlano({ ...respostas, extras: [] }, GYM_ALL, 0);
+  assert.ok(semPeso?.dias.every((d) => d.itens.every((it) => it.ex !== 'rosca-biceps-peso-caseiro')));
+  assert.equal(EX_POR_ID.get('rosca-biceps-peso-caseiro').primarios[0], 'biceps');
 });
 
 test('outra versão em TODOS os locais: cada toque muda os exercícios e mantém a dose; quando não há alternativa, a resposta é "não há" (1.600 perfis × 4 toques)', () => {

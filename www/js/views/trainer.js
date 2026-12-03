@@ -147,6 +147,15 @@ function perfilCard(a, pf, extra) {
 }
 const imcLinha = (pf) => (pf.imc ? h('p', { class: 'small muted', text: `IMC: ${String(Math.round(pf.imc * 10) / 10).replace('.', ',')} (${imcTexto(pf.imc, pf.idade)}) — só uma referência.` }) : null);
 
+function frequenciaRecente() {
+  const hoje = dateKey(new Date()), corte = new Date(Date.parse(hoje + 'T12:00:00Z') - 14 * 86400000).toISOString().slice(0, 10);
+  const registros = (Array.isArray(state.perdidos) ? state.perdidos : []).filter((e) => e && e.tipo === 'musculacao' && e.data >= corte && e.data < hoje);
+  return {
+    faltas: registros.filter((e) => e.retroativo && !e.feitoEm && !e.trocadoPor && !e.ajuste && (!Array.isArray(e.movs) || !e.movs.length)).length,
+    feitos: registros.filter((e) => e.retroativoFeito).length,
+  };
+}
+
 function proposta() {
   const sd = saudeDeHoje();
   const a = sd.respostas;
@@ -183,6 +192,8 @@ function proposta() {
     pf.diasAuto && pf.motivoDias ? h('p', { class: 'small', id: 'treinador-dias', text: pf.motivoDias.texto.charAt(0).toUpperCase() + pf.motivoDias.texto.slice(1) + '.' }) : null,
     ...p.foco.map((x) => h('p', { class: 'small', text: x.texto })),
     h('p', { class: 'small muted', text: 'Toque num treino para ver os exercícios. Você pode editar tudo depois.' })));
+  const frequencia = frequenciaRecente();
+  if (frequencia.faltas || frequencia.feitos) body.push(note('info', `Nas últimas duas semanas, o histórico tem ${frequencia.faltas ? plural(frequencia.faltas, 'treino marcado como não feito', 'treinos marcados como não feitos') : 'nenhuma falta registrada'} e ${frequencia.feitos ? plural(frequencia.feitos, 'treino marcado como feito', 'treinos marcados como feitos') : 'nenhum treino feito registrado retroativamente'}. Confira frequência e recuperação ao decidir o que ajustar.`));
   // 2. o que muda o treino: dores contadas e avisos de atenção (os informativos ficam em "Cuidados", no fim)
   const temDor = doresAtivas(state, dateKey(new Date())).length > 0;
   if (temDor) body.push(dorCard());
@@ -388,6 +399,8 @@ function painel() {
   const pBase = gerarPlano(a, state.gym, state.trainer.versao || 0, null, comb);
   const p0 = dores.length ? gerarPlano(a, state.gym, state.trainer.versao || 0, dores, comb) : pBase;
   const lista = pBase ? pBase.avisos.filter((av) => !av.combo) : [];
+  const frequencia = frequenciaRecente();
+  if (frequencia.faltas || frequencia.feitos) lista.push({ tipo: 'info', texto: `Nas últimas duas semanas, você registrou ${frequencia.feitos} treino(s) feito(s) retroativamente e ${frequencia.faltas} não feito(s). Use sua frequência real, objetivo e recuperação para avaliar se o próximo ajuste deve mudar o volume.` });
   // treino sem cardio de quem tinha plano de corrida e não tem mais: o cardio volta num treino novo
   if (plan && plan.origem === 'treinador' && !comb && !temCorrida(state) && Object.keys(state.run.answers || {}).length && pBase && pBase.minCardio > 0 && !plan.dias.some((d) => d.itens.some((it) => (EX_POR_ID.get(it.ex) || {}).registro === 'minutos'))) lista.push({ tipo: 'info', texto: 'Este treino está sem cardio e você não tem plano de corrida ativo. Para o cardio voltar, monte um novo treino.' });
   // avisos dos exercícios que a pessoa pôs no treino à mão (ex.: testar a mesa antes da remada sob a mesa)
