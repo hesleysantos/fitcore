@@ -167,10 +167,10 @@ export function settingsView() {
     h('div', { class: 'bold mt', text: 'Tamanho da letra' }), h('div', { id: 'letra' }, seg([['normal', 'Normal'], ['grande', 'Grande'], ['muito', 'Muito grande']], st.letra, (v) => { set('letra', v); refresh(); }))));
   body.push(h('div', { class: 'card tight' },
     linha('Alto contraste', 'Texto, bordas e foco mais fortes, no tema claro e no escuro.', toggle(!!st.contraste, (v) => set('contraste', v), 'Alto contraste')),
-    linha('Figuras em movimento', 'As demonstrações tocam sozinhas, como um vídeo.', toggle(st.animar !== false, (v) => set('animar', v), 'Figuras em movimento'))));
+    linha('Figuras em movimento', 'Demonstrações animadas usam mais processamento. Desligue para poupar bateria.', toggle(st.animar !== false, (v) => set('animar', v), 'Figuras em movimento'))));
   body.push(sectionTitle('Durante o treino'));
   body.push(h('div', { class: 'card tight' },
-    telaLigadaDisponivel() ? linha('Manter a tela ligada', 'Durante o treino ou a corrida, a tela não apaga sozinha. Depois volta ao normal.' + (isIos() ? ' Em iPhones com sistema mais antigo pode não funcionar.' : ''), toggle(st.telaLigada, (v) => set('telaLigada', v), 'Manter a tela ligada')) : linha('Manter a tela ligada', 'Este navegador não oferece esse recurso. Aumente o tempo de bloqueio da tela nas configurações do aparelho.', h('span', { class: 'small muted', text: 'Indisponível' })),
+    telaLigadaDisponivel() ? linha('Manter a tela ligada', 'Durante o treino ou a corrida, a tela não apaga sozinha. A tela consome bateria; desligue para economizar.' + (isIos() ? ' Em iPhones com sistema mais antigo pode não funcionar.' : ''), toggle(st.telaLigada, (v) => set('telaLigada', v), 'Manter a tela ligada')) : linha('Manter a tela ligada', 'Este navegador não oferece esse recurso. Aumente o tempo de bloqueio da tela nas configurações do aparelho.', h('span', { class: 'small muted', text: 'Indisponível' })),
     escolhaDeSom(st.som ? st.somAlerta : 'silencioso'),
     // fala do fim do descanso: no iPhone, é a fala que baixa a música um instante (device.js)
     linha('Falar “Descanso terminado”', isIos() ? 'Junto do som. No iPhone, a música abaixa enquanto a voz fala.' : 'Junto do som, no fim do descanso.', toggle(st.voz !== false, (v) => { set('voz', v); if (v) { unlockAudio(); tocarAlerta(st.somAlerta, 'Descanso terminado'); } }, 'Falar “Descanso terminado”')),
@@ -178,7 +178,7 @@ export function settingsView() {
     // aviso por notificação quando a pessoa troca de aplicativo durante o descanso (só onde o navegador oferece)
     // fora do app (device.js): no Android, o som e a notificação saem sozinhos, junto da música; no iPhone, o sistema pausa
     // o app fora da tela, e o aviso do fim só toca com ele aberto
-    avisoDisponivel() ? linha('Notificação do descanso', isIos() ? 'Ao sair do app, mostra a hora prevista. O iPhone suspende o app: essa notificação não é agendada para tocar de novo no fim. Para receber o aviso, deixe o app aberto (e mude a música pela Central de Controle) ou ative a opção abaixo, que pausa a música.' : 'Ao sair do app, mostra a hora do fim e avisa quando acabar, sem pausar a sua música.', toggle(!!st.avisoFundo && avisoPermitido(), async (v) => {
+    avisoDisponivel() ? linha('Notificação do descanso', isIos() ? 'Ao sair do app, mostra a hora prevista. O iPhone suspende o app: essa notificação não é agendada para tocar de novo no fim. Para receber o aviso, deixe o app aberto (e mude a música pela Central de Controle) ou ative a opção abaixo, que pausa a música.' : 'Ao sair do app, mostra a hora do fim e avisa quando acabar. A opção usa mais bateria enquanto o app fica em segundo plano.', toggle(!!st.avisoFundo && avisoPermitido(), async (v) => {
       if (!v) { set('avisoFundo', false); return; }
       if (await pedirPermissaoDeAviso()) { set('avisoFundo', true); toast('Aviso ligado.'); } else { set('avisoFundo', false); toast('O navegador não deu permissão para notificações. Libere nas configurações do site e tente de novo.'); refresh(); }
     }, 'Notificação do descanso')) : null,

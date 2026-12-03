@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { distanciaMetros, criarRastroGPS, adicionarPosicaoGPS, distanciaKmGPS } from '../www/js/logic/gps.js';
+import { distanciaMetros, criarRastroGPS, adicionarPosicaoGPS, distanciaKmGPS, OPCOES_GPS } from '../www/js/logic/gps.js';
 
 const pos = (lat, lon, timestamp, accuracy = 5) => ({ coords: { latitude: lat, longitude: lon, accuracy }, timestamp });
 
 test('calcula distância local entre coordenadas sem serviço de mapas', () => {
   const m = distanciaMetros({ latitude: 0, longitude: 0 }, { latitude: 0.001, longitude: 0 });
   assert.ok(m > 110 && m < 112, String(m));
+});
+
+test('GPS pede nova posição e a maior precisão disponível', () => {
+  assert.deepEqual(OPCOES_GPS, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
 });
 
 test('rastro soma posições boas e ignora baixa precisão e saltos improváveis', () => {

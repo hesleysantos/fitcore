@@ -1,5 +1,6 @@
 // Recursos do aparelho usados durante o treino: manter a tela ligada, bipe e vibração.
 import { state } from './store.js';
+import { deveManterAudioNoFundo } from './logic/energia.js';
 
 // ---------- tela ligada ----------
 let lock = null;
@@ -245,7 +246,7 @@ export function vibrate(pattern = [220, 120, 220]) {
 const segurando = new Set(); // motivos: 'descanso', 'serie', 'corrida'
 let tomFundo = null;
 function ligarTomFundo() {
-  if (tomFundo || isIOS() || !ctx) return; // no iPhone não adianta: o som da página para em segundo plano
+  if (tomFundo || !deveManterAudioNoFundo({ visivel: document.visibilityState === 'visible', ios: isIOS(), ativo: segurando.size > 0, notificacoesAtivas: state.settings.avisoFundo && avisoPermitido() }) || !ctx) return;
   try {
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     const o = ctx.createOscillator(), g = ctx.createGain();
@@ -263,10 +264,14 @@ function desligarTomFundo() {
 // Liga ou desliga um motivo para manter o app vivo em segundo plano (descanso, série por tempo, cronômetro da corrida).
 export function manterNoFundo(motivo, ligado) {
   if (ligado) segurando.add(motivo); else segurando.delete(motivo);
-  if (segurando.size) ligarTomFundo(); else desligarTomFundo();
+  atualizarTomFundo();
 }
 // o som pode ter sido liberado depois de o motivo começar (primeiro toque): tenta de novo
-if (typeof document !== 'undefined') document.addEventListener('pointerdown', () => { if (segurando.size && !tomFundo) ligarTomFundo(); }, { capture: true, passive: true });
+function atualizarTomFundo() {
+  const deveTocar = deveManterAudioNoFundo({ visivel: document.visibilityState === 'visible', ios: isIOS(), ativo: segurando.size > 0, notificacoesAtivas: state.settings.avisoFundo && avisoPermitido() });
+  if (deveTocar) ligarTomFundo(); else desligarTomFundo();
+}
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', atualizarTomFundo, { capture: true, passive: true });
 
 // --- o descanso como uma faixa de áudio (opção em Ajustes, DESLIGADA por padrão: pausa a música) ---
 // Para quem prefere ouvir o fim do descanso com a tela bloqueada mesmo que a música pare (no iPhone, é o único jeito sem
@@ -357,20 +362,23 @@ export function alertaDoDescanso(fim) {
   if (document.visibilityState !== 'visible') notificar('Descanso terminado', { body: 'Hora da próxima série.', renotify: true, silent: !state.settings.som, vibrate: state.settings.vibrar ? [220, 120, 220] : undefined, requireInteraction: true });
 }
 function vigiar() {
-  if (!fimVigiado) { clearInterval(vigiaT); vigiaT = 0; return; }
+  clearTimeout(vigiaT); vigiaT = 0;
+  if (!fimVigiado) return;
   if (Date.now() >= fimVigiado) {
-    const f = fimVigiado; fimVigiado = 0; clearInterval(vigiaT); vigiaT = 0;
+    const f = fimVigiado; fimVigiado = 0;
     alertaDoDescanso(f);
     manterNoFundo('descanso', false);
+    return;
   }
+  vigiaT = setTimeout(vigiar, Math.max(1, fimVigiado - Date.now()));
 }
 // O descanso que termina em `quando` (ms): vigia o fim, mantém o app vivo no Android e, com a opção, toca a faixa.
 export function agendarAviso(quando) {
   fimVigiado = Number.isFinite(quando) && quando > Date.now() ? quando : 0;
-  clearInterval(vigiaT); vigiaT = 0;
+  clearTimeout(vigiaT); vigiaT = 0;
   manterNoFundo('descanso', !!fimVigiado);
   if (!fimVigiado) { pararFaixa(); return; }
-  vigiaT = setInterval(vigiar, 250);
+  vigiaT = setTimeout(vigiar, Math.max(1, fimVigiado - Date.now()));
   if (faixaFim !== fimVigiado) tocarFaixa(fimVigiado);
   if (document.visibilityState === 'hidden') mostrarContagem();
 }
@@ -380,7 +388,7 @@ function mostrarContagem() {
   notificar('Descanso em andamento', { body: `Termina às ${horaDe(fimVigiado)}. Toque para voltar ao treino.`, silent: true, renotify: false });
 }
 export function cancelarAviso() {
-  fimVigiado = 0; clearInterval(vigiaT); vigiaT = 0;
+  fimVigiado = 0; clearTimeout(vigiaT); vigiaT = 0;
   manterNoFundo('descanso', false);
   // a faixa que já chegou ao som do fim toca até o fim (ela se limpa sozinha)
   if (!(faixaFim && Date.now() >= faixaFim - 500 && faixaTocando())) pararFaixa();
@@ -393,6 +401,7 @@ export function fimDoDescanso() { if (document.visibilityState === 'visible') ca
 export const telaLigadaDisponivel = () => typeof navigator !== 'undefined' && 'wakeLock' in navigator;
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
+    atualizarTomFundo();
     if (document.visibilityState === 'hidden') mostrarContagem();
     else { vigiar(); fecharAvisos(); }
   });

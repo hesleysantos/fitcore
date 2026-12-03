@@ -31,5 +31,8 @@ test('início renderiza calendário mensal e atalhos saem da tela principal', ()
   const all = (n) => [n, ...(n.children || []).flatMap(all)];
   const nodes = all({ children: page.body });
   assert.ok(nodes.some((n) => n.attrs?.id === 'calendario-mensal'));
+  const voltar = nodes.find((n) => n.attrs?.['aria-label'] === 'Mês anterior');
+  assert.ok(voltar, 'calendário tem controle acessível para voltar um mês');
+  assert.equal(voltar.children[0].children[0].attrs.d, 'M19 12H5', 'controle mostra seta para a esquerda, não ícone de informação');
   assert.equal(nodes.some((n) => (n.textContent || '').trim() === 'Atalhos'), false);
 });

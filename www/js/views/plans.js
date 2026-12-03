@@ -290,8 +290,8 @@ export function plansView() {
     dataK ? seloSemana(plan.id, d.id, dataK, refresh) : null,
     // treino a mais planejado (ou trazido de outro dia a pedido): o "Tirar" desfaz o que ele mudou na semana
     (() => { const mx = ef && semanaVista === 0 ? (ef.extra || ((state.perdidos || []).find((e) => e && e.tipo === 'troca' && e.data === dataK && e.extra) || {}).extra) : ''; return mx && !feita ? h('div', { class: 'row between treino-extra', 'data-extra-musc': mx }, h('span', { class: 'small muted', text: ef.extra ? 'Treino a mais nesta semana.' : 'Trazido para este dia a seu pedido.' }), btn(ef.extra ? 'Tirar' : 'Desfazer', () => { update((st) => apagarExtra(st, mx)); toast('Desfeito. A semana voltou ao que era.'); refresh(); }, 'sm ghost')) : null; })(),
-    // treino já concluído: deixa ver o histórico ou corrigir cargas/repetições diretamente.
-    feita ? h('div', { class: 'row gap-s' }, btn('Ver treino', () => go('historico/' + feita.id), 'ghost grow', 'right'), btn('Editar feito', () => go('historico/' + feita.id + '/editar'), 'plain grow', 'edit')) : h('div', { class: 'row' },
+    // treino já concluído: ver abre o registro, que contém a opção de corrigir cargas/repetições.
+    feita ? btn('Ver treino', () => go('historico/' + feita.id), 'ghost block', 'right') : h('div', { class: 'row' },
       btn('Ver treino', () => verTreino(d), 'block ghost'),
       h('div', { class: 'row' },
         btn('Editar', () => go(`treino/${plan.id}/${d.id}`), 'ghost grow', 'edit'),

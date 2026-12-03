@@ -28,9 +28,8 @@ function phaseOf(anim, ms) {
   return 0;
 }
 
-// Economia de bateria: a figura é redesenhada a ~30 quadros por segundo (o movimento é lento; 60 não muda nada
-// à vista e dobra o trabalho) e o laço para de vez quando nenhuma figura está visível e tocando.
-const QUADRO_FIG_MS = 30;
+// Economia de bateria: movimento a 20 quadros por segundo; o laço para quando nenhuma figura está visível.
+const QUADRO_FIG_MS = 50;
 const running = new Set();
 let rafId = 0;
 const ativa = (f) => f.visible && !f.paused;
@@ -101,7 +100,7 @@ export function figure(ex, { controls = true } = {}) {
 // Miniatura das listas: também se mexe, em ritmo de gif (poucos quadros por segundo, guardados em memória),
 // e só enquanto está visível na tela.
 const PASSOS = 12;
-const QUADRO_MS = 85;
+const QUADRO_MS = 100;
 const cache = new Map(); // id do exercício -> quadros já calculados
 function quadro(d, k) {
   let fr = cache.get(d.id);

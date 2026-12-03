@@ -1,6 +1,9 @@
 // Distância local a partir das coordenadas entregues pelo navegador. Nenhuma posição é salva ou enviada.
 const RAIO_TERRA_M = 6_371_000;
 
+// Solicita posição nova com o nível mais alto de precisão oferecido pelo navegador/aparelho.
+export const OPCOES_GPS = Object.freeze({ enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+
 export function distanciaMetros(a, b) {
   const rad = (x) => x * Math.PI / 180;
   const dLat = rad(b.latitude - a.latitude), dLon = rad(b.longitude - a.longitude);

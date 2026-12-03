@@ -45,27 +45,65 @@ export function folhaDoNome() {
   const campo = h('input', { type: 'text', class: 'input', id: 'campo-nome', maxlength: '24', autocomplete: 'given-name', 'aria-label': 'Seu nome', placeholder: 'Seu nome', value: state.settings.nome || '' });
   const foto = h('img', { class: 'perfil-foto', src: state.settings.fotoPerfil || '', alt: 'Foto de perfil', hidden: !state.settings.fotoPerfil });
   const arquivo = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, 'aria-label': 'Escolher foto de perfil' });
+  const canvas = h('canvas', { class: 'perfil-recorte-canvas', width: '256', height: '256', hidden: true, tabindex: '0', 'aria-label': 'Arraste para posicionar o recorte quadrado da foto' });
+  const zoom = h('input', { class: 'input', type: 'range', min: '1', max: '3', step: '0.05', value: '1', hidden: true, 'aria-label': 'Zoom da foto de perfil' });
+  const orientacao = h('div', { class: 'tiny muted', text: 'Arraste a foto para posicionar. Use o controle para aproximar ou afastar.' });
+  const salvarFoto = btn('Salvar foto', () => gravarFoto(), 'primary grow', 'check');
+  const cancelarRecorte = btn('Cancelar recorte', () => limparRecorte(), 'ghost grow', 'close');
+  const acoesRecorte = h('div', { class: 'row gap-s', hidden: true }, cancelarRecorte, salvarFoto);
+  const editorRecorte = h('div', { class: 'perfil-recorte col gap-s', hidden: true }, canvas, orientacao, zoom, acoesRecorte);
+  let imagemRecorte = null, urlRecorte = '', zoomAtual = 1, panX = 0, panY = 0, arrastando = null;
+  const pintarRecorte = () => {
+    if (!imagemRecorte) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const fator = Math.max(256 / imagemRecorte.naturalWidth, 256 / imagemRecorte.naturalHeight) * zoomAtual;
+    const largura = imagemRecorte.naturalWidth * fator, altura = imagemRecorte.naturalHeight * fator;
+    const x = Math.min(0, Math.max(256 - largura, (256 - largura) / 2 + panX));
+    const y = Math.min(0, Math.max(256 - altura, (256 - altura) / 2 + panY));
+    ctx.clearRect(0, 0, 256, 256);
+    ctx.drawImage(imagemRecorte, x, y, largura, altura);
+  };
+  canvas.addEventListener('pointerdown', (e) => { if (!imagemRecorte) return; arrastando = { x: e.clientX, y: e.clientY, panX, panY }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!arrastando) return;
+    const escala = 256 / Math.max(1, canvas.getBoundingClientRect().width);
+    panX = arrastando.panX + (e.clientX - arrastando.x) * escala;
+    panY = arrastando.panY + (e.clientY - arrastando.y) * escala;
+    pintarRecorte();
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(ev, () => { arrastando = null; });
+  zoom.addEventListener('input', () => { zoomAtual = Number(zoom.value) || 1; pintarRecorte(); });
+  const limparRecorte = () => {
+    if (urlRecorte) URL.revokeObjectURL(urlRecorte);
+    urlRecorte = ''; imagemRecorte = null; arquivo.value = ''; editorRecorte.hidden = true;
+  };
   const escolherFoto = async () => {
     const file = arquivo.files && arquivo.files[0];
     if (!file) return;
     if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 12 * 1024 * 1024) { toast('Escolha uma foto JPG, PNG ou WebP de até 12 MB.'); return; }
-    const url = URL.createObjectURL(file);
+    if (urlRecorte) URL.revokeObjectURL(urlRecorte);
+    urlRecorte = URL.createObjectURL(file);
     try {
-      const img = new Image(); img.src = url;
+      const img = new Image(); img.src = urlRecorte;
       await new Promise((ok, falha) => { img.onload = ok; img.onerror = falha; });
-      const lado = Math.min(img.naturalWidth, img.naturalHeight);
-      if (!lado) throw new Error('foto inválida');
-      const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
-      const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('canvas indisponível');
-      ctx.drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, 256, 256);
+      if (!img.naturalWidth || !img.naturalHeight) throw new Error('foto inválida');
+      imagemRecorte = img; zoomAtual = 1; panX = 0; panY = 0; zoom.value = '1';
+      editorRecorte.hidden = false; canvas.hidden = false; zoom.hidden = false; acoesRecorte.hidden = false;
+      pintarRecorte();
+    } catch { toast('Não foi possível abrir essa foto. Tente outra imagem.'); limparRecorte(); }
+  };
+  const gravarFoto = () => {
+    if (!imagemRecorte) return;
+    try {
       let data = canvas.toDataURL('image/jpeg', 0.78);
       if (data.length > 200_000) data = canvas.toDataURL('image/jpeg', 0.58);
       if (data.length > 220_000) throw new Error('foto grande demais');
       update((s) => { s.settings.fotoPerfil = data; });
+      foto.src = data; foto.hidden = false;
       toast('Foto salva neste aparelho e incluída nos próximos backups.');
-      sh.close(); refresh();
-    } catch { toast('Não foi possível preparar essa foto. Tente outra imagem.'); }
-    finally { URL.revokeObjectURL(url); arquivo.value = ''; }
+      limparRecorte();
+    } catch { toast('Não foi possível salvar o recorte. Tente aproximar menos a foto.'); }
   };
   arquivo.addEventListener('change', escolherFoto);
   let trato = state.settings.trato || '';
@@ -80,8 +118,8 @@ export function folhaDoNome() {
   };
   campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') salvar(); });
   const sh = sheet({ title: 'Seu perfil', body: h('div', { class: 'col gap-s' },
-    h('div', { class: 'row gap-s' }, foto, h('div', { class: 'col grow' }, h('div', { class: 'small bold', text: 'Foto opcional' }), h('div', { class: 'tiny muted', text: 'Recortada e compactada no aparelho. Também entra no backup.' }))),
-    arquivo, btn('Escolher foto', () => arquivo.click(), 'ghost sm', 'image'),
+    h('div', { class: 'row gap-s' }, foto, h('div', { class: 'col grow' }, h('div', { class: 'small bold', text: 'Foto opcional' }), h('div', { class: 'tiny muted', text: 'Recorte e posicionamento ficam no aparelho. A foto compactada entra no backup.' }))),
+    arquivo, btn('Escolher foto', () => arquivo.click(), 'ghost sm', 'image'), editorRecorte,
     state.settings.fotoPerfil ? btn('Remover foto', () => { update((s) => { s.settings.fotoPerfil = ''; }); sh.close(); refresh(); }, 'plain sm danger', 'close') : null,
     campo, h('div', { class: 'small muted', text: 'Como quer ser chamado?' }), chips),
     footer: btn('Salvar', salvar, 'primary block') });
@@ -318,7 +356,7 @@ export function homeView() {
       : h('p', { class: 'tiny muted', text: 'Nenhum treino concluído ou atividade registrada neste dia.' })) : null;
   const calendario = h('div', { class: 'card col', id: 'calendario-mensal' },
     h('div', { class: 'row between' }, h('div', { class: 'grow' }, h('h2', { text: 'Calendário de treinos' }), h('div', { class: 'small muted', text: `${ativosMes} ${ativosMes === 1 ? 'dia ativo' : 'dias ativos'}` })),
-      iconBtn('left', 'Mês anterior', () => { mesCalendarioOffset--; diaCalendarioSelecionado = ''; refresh(); }),
+      iconBtn('back', 'Mês anterior', () => { mesCalendarioOffset--; diaCalendarioSelecionado = ''; refresh(); }),
       mesCalendarioOffset < 0 ? iconBtn('right', 'Próximo mês', () => { mesCalendarioOffset++; diaCalendarioSelecionado = ''; refresh(); }) : null),
     h('h3', { class: 'cal-mes', text: MESES[baseMes.getMonth()][0].toUpperCase() + MESES[baseMes.getMonth()].slice(1) + ' ' + baseMes.getFullYear() }),
     grade,

@@ -665,7 +665,7 @@ export function sessionView() {
   cur.itens.forEach((_, i) => drawCard(i));
   drawBar();
   tick();
-  const timer = setInterval(tick, 250);
+  const timer = setInterval(tick, 1000);
   const onVis = () => { if (document.visibilityState === 'visible') tick(); };
   document.addEventListener('visibilitychange', onVis);
   // o navegador só libera som depois de um toque: o primeiro toque em qualquer ponto desta tela já libera o bipe

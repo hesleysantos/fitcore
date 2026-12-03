@@ -27,7 +27,7 @@ import { gastoDoDia, resumoGastoDoDia } from '../logic/gasto-dia.js';
 import { podeMarcarCorrida, corridaPerdidaEm, reajustarDepoisDaCorrida } from '../logic/perdido.js';
 import { botaoNaoCorri, linhaNaoCorrida } from './perdido.js';
 import { cargaDaSemana, cargaDoDia, aplicarCarga, desfazerCarga } from '../logic/carga-corrida.js';
-import { criarRastroGPS, adicionarPosicaoGPS, distanciaKmGPS } from '../logic/gps.js';
+import { criarRastroGPS, adicionarPosicaoGPS, distanciaKmGPS, OPCOES_GPS } from '../logic/gps.js';
 
 let modo = 'auto'; // 'auto' | 'entrevista' | 'proposta'
 const ORDEM = [1, 2, 3, 4, 5, 6, 0];
@@ -846,7 +846,7 @@ function formulario(data, planejado, existente, aoFechar, manualNovo = false) {
   const gpsAcoes = h('div', { class: 'row gap-s' });
   const gpsBox = h('div', { class: 'card col gap-s', id: 'medicao-gps' },
     h('div', { class: 'row gap-s' }, icon('map', 'accent'), h('div', { class: 'grow' }, h('div', { class: 'bold', text: 'Medir distância com GPS' }), h('div', { class: 'tiny muted', text: 'Opcional · sem internet · posições não ficam guardadas' }))),
-    h('p', { class: 'tiny muted', text: 'Para rua/pista: mantenha esta tela aberta, com o app em primeiro plano e a tela ligada. No iPhone, bloquear a tela ou sair do app pode interromper o GPS; para este uso, o registro só é viável se você puder deixar a tela ativa. Prédios, túneis e sinal fraco podem alterar a distância, e o GPS consome bateria. Esteira não usa GPS. Se não puder manter a tela ligada, use o relógio do aparelho e informe distância e tempo manualmente depois.' }),
+    h('p', { class: 'tiny muted', text: 'Para rua/pista: mantenha esta tela aberta, com o app em primeiro plano e a tela ligada. O app solicita a maior precisão disponível no aparelho, mas o navegador ou o sinal podem limitá-la. No iPhone e no Android, bloquear a tela ou sair do app pode interromper o GPS; para este uso, o registro só é viável se você puder deixar a tela ativa. Prédios, túneis e sinal fraco podem alterar a distância. GPS de alta precisão consome bateria. Esteira não usa GPS. Se não puder manter a tela ligada, use o relógio do aparelho e informe distância e tempo manualmente depois.' }),
     gpsInfo, gpsAcoes);
   const textoGPS = () => {
     const km = distanciaKmGPS(gpsRastro);
@@ -884,7 +884,7 @@ function formulario(data, planejado, existente, aoFechar, manualNovo = false) {
     }, (erro) => {
       const msg = erro && erro.code === 1 ? 'Permissão negada. Você ainda pode informar distância e tempo manualmente.' : 'Sinal de GPS indisponível. Confira a permissão/localização ou informe os dados manualmente.';
       encerrarGPS(msg);
-    }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+    }, OPCOES_GPS);
     gpsTimer = setInterval(textoGPS, 1000);
   }
   gpsAcoes.appendChild(btn('Iniciar GPS', iniciarGPS, 'primary sm', 'map'));

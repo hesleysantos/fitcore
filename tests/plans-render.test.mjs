@@ -75,7 +75,7 @@ test('o card distingue corrida de caminhada fora do plano', () => {
   assert.equal(textoCorridaForaDoPlano({ tipo: 'caminhada', local: 'esteira' }), 'Caminhada na esteira');
 });
 
-test('treino concluído na aba Treinos mostra acesso direto à edição', () => {
+test('treino concluído na aba Treinos oferece Ver treino, com edição dentro do registro', () => {
   prepararPlanoAtivo();
   mostrarSemana(0);
   const hoje = new Date();
@@ -83,5 +83,7 @@ test('treino concluído na aba Treinos mostra acesso direto à edição', () => 
   state.sessions = [{ id: 'sessao-hoje', planId: 'plano-teste', diaId: 'dia-teste', nome: 'Treino A', inicio, fim: inicio, itens: [] }];
   const page = plansView();
   const walk = (node) => [node, ...(node.children || []).flatMap(walk)];
-  assert.ok(walk({ children: page.body }).some((x) => x.tagName === 'button' && x.textContent.trim() === 'Editar feito'));
+  const botoes = walk({ children: page.body }).filter((x) => x.tagName === 'button').map((x) => x.textContent.trim());
+  assert.ok(botoes.includes('Ver treino'));
+  assert.equal(botoes.includes('Editar feito'), false, 'não há um botão de edição duplicado fora do card');
 });
