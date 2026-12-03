@@ -1,5 +1,5 @@
 // Tela inicial: a saudação com o nome, o resumo de hoje (o cartão completo fica na aba Treinos), a semana e os atalhos.
-import { h, btn, icon, iconBtn, badge, sheet, DIAS_CURTO, DIAS_LONGO, dateKey, plural, fmtInt } from '../ui.js';
+import { h, btn, icon, iconBtn, badge, sheet, toast, DIAS_CURTO, DIAS_LONGO, dateKey, plural, fmtInt } from '../ui.js';
 import { state, activePlan, update, limparNome } from '../store.js';
 import { go, refresh } from '../router.js';
 import { semanaAtual, sequenciaSemanas, inicioSemana } from '../logic/progress.js';
@@ -25,11 +25,14 @@ import { linhaCargaInicio } from './corrida.js';
 import { linhasAtividades, botaoOutroTreino, linhasPlanejados } from './esportes.js';
 import { botaoChat } from './chat.js';
 import { gastoDoDia, resumoGastoDoDia } from '../logic/gasto-dia.js';
+import { modeloMes } from '../logic/calendario.js';
 
 function saudacao(hora = new Date().getHours()) {
   return hora < 5 ? 'Boa noite' : hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
 }
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+let mesCalendarioOffset = 0;
+let diaCalendarioSelecionado = '';
 
 // "Seja bem-vindo/bem-vinda": o trato escolhido pela pessoa; sem escolha, o sexo informado na Nutrição; sem nada, neutro
 function boasVindas() {
@@ -40,6 +43,31 @@ function boasVindas() {
 // nome e trato da saudação (também em Ajustes)
 export function folhaDoNome() {
   const campo = h('input', { type: 'text', class: 'input', id: 'campo-nome', maxlength: '24', autocomplete: 'given-name', 'aria-label': 'Seu nome', placeholder: 'Seu nome', value: state.settings.nome || '' });
+  const foto = h('img', { class: 'perfil-foto', src: state.settings.fotoPerfil || '', alt: 'Foto de perfil', hidden: !state.settings.fotoPerfil });
+  const arquivo = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, 'aria-label': 'Escolher foto de perfil' });
+  const escolherFoto = async () => {
+    const file = arquivo.files && arquivo.files[0];
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 12 * 1024 * 1024) { toast('Escolha uma foto JPG, PNG ou WebP de até 12 MB.'); return; }
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = url;
+      await new Promise((ok, falha) => { img.onload = ok; img.onerror = falha; });
+      const lado = Math.min(img.naturalWidth, img.naturalHeight);
+      if (!lado) throw new Error('foto inválida');
+      const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
+      const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('canvas indisponível');
+      ctx.drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, 256, 256);
+      let data = canvas.toDataURL('image/jpeg', 0.78);
+      if (data.length > 200_000) data = canvas.toDataURL('image/jpeg', 0.58);
+      if (data.length > 220_000) throw new Error('foto grande demais');
+      update((s) => { s.settings.fotoPerfil = data; });
+      toast('Foto salva neste aparelho e incluída nos próximos backups.');
+      sh.close(); refresh();
+    } catch { toast('Não foi possível preparar essa foto. Tente outra imagem.'); }
+    finally { URL.revokeObjectURL(url); arquivo.value = ''; }
+  };
+  arquivo.addEventListener('change', escolherFoto);
   let trato = state.settings.trato || '';
   const chips = h('div', { class: 'chips wrap', role: 'group', 'aria-label': 'Como saudar' });
   const OPC = [['o', 'Bem-vindo'], ['a', 'Bem-vinda'], ['n', 'Boas-vindas']];
@@ -51,7 +79,11 @@ export function folhaDoNome() {
     sh.close(); refresh();
   };
   campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') salvar(); });
-  const sh = sheet({ title: 'Como quer ser chamado?', body: h('div', { class: 'col gap-s' }, campo, h('div', { class: 'small muted', text: 'Na saudação:' }), chips, h('p', { class: 'tiny muted', text: 'Fica só neste aparelho.' })),
+  const sh = sheet({ title: 'Seu perfil', body: h('div', { class: 'col gap-s' },
+    h('div', { class: 'row gap-s' }, foto, h('div', { class: 'col grow' }, h('div', { class: 'small bold', text: 'Foto opcional' }), h('div', { class: 'tiny muted', text: 'Recortada e compactada no aparelho. Também entra no backup.' }))),
+    arquivo, btn('Escolher foto', () => arquivo.click(), 'ghost sm', 'image'),
+    state.settings.fotoPerfil ? btn('Remover foto', () => { update((s) => { s.settings.fotoPerfil = ''; }); sh.close(); refresh(); }, 'plain sm danger', 'close') : null,
+    campo, h('div', { class: 'small muted', text: 'Como quer ser chamado?' }), chips),
     footer: btn('Salvar', salvar, 'primary block') });
   setTimeout(() => { try { campo.focus(); } catch { /* sem foco */ } }, 50);
 }
@@ -64,7 +96,7 @@ function cabecalho(hoje) {
       h('h1', { text: nome ? `${saudacao()}, ${nome}!` : `${saudacao()}!` }),
       h('p', { class: 'hero-sub', text: boasVindas() }),
       nome ? null : btn('Dizer meu nome', folhaDoNome, 'plain sm hero-nome')),
-    h('button', { class: 'hero-av', type: 'button', 'aria-label': nome ? 'Mudar o seu nome' : 'Dizer o seu nome', onClick: folhaDoNome }, nome ? nome[0].toUpperCase() : icon('user')));
+    h('button', { class: 'hero-av', type: 'button', 'aria-label': 'Abrir seu perfil', onClick: folhaDoNome }, state.settings.fotoPerfil ? h('img', { class: 'hero-av-foto', src: state.settings.fotoPerfil, alt: '' }) : nome ? nome[0].toUpperCase() : icon('user')));
 }
 
 // linha do resumo de hoje: ícone, o quê, detalhe e a situação; toca e abre o cartão completo
@@ -257,6 +289,43 @@ export function homeView() {
     week,
     seq > 0 ? h('div', { class: 'row small' }, icon('flame', 's accent'), h('span', { text: seq === 1 ? '1 semana com a meta cumprida' : `${seq} semanas seguidas com a meta cumprida` })) : null));
 
+  // Calendário mensal: somente sessões finalizadas, corridas/caminhadas salvas e atividades registradas.
+  const baseMes = new Date(hoje.getFullYear(), hoje.getMonth() + mesCalendarioOffset, 1);
+  const modelo = modeloMes(state, baseMes.getFullYear(), baseMes.getMonth());
+  const inicioMes = `${baseMes.getFullYear()}-${String(baseMes.getMonth() + 1).padStart(2, '0')}-`;
+  const ativosMes = modelo.celulas.filter((c) => c.registros).length;
+  const grade = h('div', { class: 'cal-grid', role: 'grid', 'aria-label': `Calendário de ${MESES[baseMes.getMonth()]} de ${baseMes.getFullYear()}` });
+  for (const d of ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']) grade.appendChild(h('span', { class: 'cal-weekday', role: 'columnheader', text: d }));
+  for (const cel of modelo.celulas) {
+    if (!cel.dia) { grade.appendChild(h('span', { class: 'cal-empty', role: 'gridcell' })); continue; }
+    const r = cel.registros;
+    const marcas = r ? [
+      ...r.musculacao.map(() => ['dumbbell', 'Musculação']),
+      ...r.corridas.map((x) => [x.tipo === 'caminhada' ? 'walk' : 'run', x.tipo === 'caminhada' ? 'Caminhada' : 'Corrida']),
+      ...r.atividades.map((x) => ['star', x.nome]),
+    ] : [];
+    const descricao = marcas.map((x) => x[1]).join(', ');
+    grade.appendChild(h('button', { class: 'cal-day' + (marcas.length ? ' feito' : '') + (cel.data === dateKey(hoje) ? ' hoje' : '') + (cel.data === diaCalendarioSelecionado ? ' selecionado' : ''), type: 'button', role: 'gridcell', 'data-data': cel.data, 'aria-label': `${cel.dia} de ${MESES[baseMes.getMonth()]}${descricao ? ` · ${descricao}` : ' · sem treino registrado'}`, title: descricao || 'Sem treino registrado', 'aria-pressed': String(cel.data === diaCalendarioSelecionado), onClick: () => { diaCalendarioSelecionado = cel.data; refresh(); } },
+      h('span', { class: 'cal-num', text: String(cel.dia) }), marcas.length ? h('span', { class: 'cal-marcas', 'aria-hidden': 'true' }, ...marcas.slice(0, 3).map(([ic, tipo]) => h('span', { class: 'cal-marca ' + (ic === 'dumbbell' ? 'forca' : ic === 'run' ? 'cardio' : 'atividade'), title: tipo }, icon(ic, 'xs'))), marcas.length > 3 ? h('span', { class: 'cal-mais', text: `+${marcas.length - 3}` }) : null) : h('span', { class: 'cal-sem-marca' })));
+  }
+  const dadosDia = diaCalendarioSelecionado.startsWith(inicioMes) ? (modelo.celulas.find((c) => c.data === diaCalendarioSelecionado) || {}).registros : null;
+  const detalheDia = diaCalendarioSelecionado.startsWith(inicioMes) ? h('div', { class: 'cal-dia-detalhe', 'aria-live': 'polite' },
+    h('div', { class: 'small bold', text: `${Number(diaCalendarioSelecionado.slice(8, 10))} de ${MESES[baseMes.getMonth()]}` }),
+    dadosDia ? h('div', { class: 'cal-registros' },
+      ...dadosDia.musculacao.map((x) => btn(x.nome || 'Treino de musculação', () => go('historico/' + x.id), 'plain sm', 'dumbbell')),
+      ...dadosDia.corridas.map((x) => btn(x.tipo === 'caminhada' ? 'Caminhada registrada' : 'Corrida registrada', () => go('corrida/dia/' + x.data), 'plain sm', x.tipo === 'caminhada' ? 'walk' : 'run')),
+      ...dadosDia.atividades.map((x) => h('span', { class: 'chip sm' }, `${x.nome} · ${x.min} min`)))
+      : h('p', { class: 'tiny muted', text: 'Nenhum treino concluído ou atividade registrada neste dia.' })) : null;
+  const calendario = h('div', { class: 'card col', id: 'calendario-mensal' },
+    h('div', { class: 'row between' }, h('div', { class: 'grow' }, h('h2', { text: 'Calendário de treinos' }), h('div', { class: 'small muted', text: `${ativosMes} ${ativosMes === 1 ? 'dia ativo' : 'dias ativos'}` })),
+      iconBtn('left', 'Mês anterior', () => { mesCalendarioOffset--; diaCalendarioSelecionado = ''; refresh(); }),
+      mesCalendarioOffset < 0 ? iconBtn('right', 'Próximo mês', () => { mesCalendarioOffset++; diaCalendarioSelecionado = ''; refresh(); }) : null),
+    h('h3', { class: 'cal-mes', text: MESES[baseMes.getMonth()][0].toUpperCase() + MESES[baseMes.getMonth()].slice(1) + ' ' + baseMes.getFullYear() }),
+    grade,
+    h('div', { class: 'cal-legenda' }, h('span', null, h('i', { class: 'forca' }), 'Musculação'), h('span', null, h('i', { class: 'cardio' }), 'Corrida/caminhada'), h('span', null, h('i', { class: 'atividade' }), 'Atividade')),
+    detalheDia);
+  body.splice(posSemana + 1, 0, calendario);
+
   // saúde (febre, pancada, corte...): uma linha por problema, abaixo do dia e da semana
   if (saudeHoje && !saudeUrgente) body.push(saudeHoje);
 
@@ -295,17 +364,6 @@ export function homeView() {
   try { sono = cartaoSono(); } catch { sono = null; }
   if (sono) body.push(sono);
 
-  // atalhos: blocos pequenos, dois ou três por linha
-  body.push(h('h2', { class: 'atalhos-tit', text: 'Atalhos' }));
-  const atalho = (ic, label, aoTocar, extra = {}) => h('button', { class: 'atalho', type: 'button', onClick: aoTocar, ...extra }, h('span', { class: 'atalho-ic' }, icon(ic)), h('span', { text: label }));
-  body.push(h('div', { class: 'atalhos' },
-    atalho('chart', 'Evolução e peso', () => go('progresso')),
-    atalho('history', 'Histórico', () => go('historico')),
-    atalho('building', 'Minha academia', () => go('academia')),
-    // febre, pancada, corte, dor de cabeça...: o treinador avalia se muda o treino (views/saude-fora.js)
-    atalho('heart', 'Problema de saúde', () => contarProblema(), { 'data-acao': 'contar-saude' }),
-    atalho('settings', 'Ajustes e backup', () => go('ajustes')),
-    atalho('book', 'Sobre', () => go('sobre'))));
   return { title: 'FitCore', actions: [iconBtn('settings', 'Ajustes', () => go('ajustes'))], body };
 }
 

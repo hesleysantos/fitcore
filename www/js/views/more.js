@@ -13,6 +13,7 @@ import { entregarArquivo } from './arquivo.js';
 import { abrirExportar } from './exportar.js';
 import { abrirPrivacidade, abrirTermos, blocoPrivacidade, blocoTermos } from './termos.js';
 import { folhaDoNome } from './home.js';
+import { contarProblema } from './saude-fora.js';
 
 export const APP_VERSAO = '1.29.2';
 
@@ -149,9 +150,17 @@ export function settingsView() {
   const set = (k, v) => { update((s) => { s.settings[k] = v; }); };
   const linha = (titulo, sub, ctrl) => h('div', { class: 'row between menu-item' }, h('div', { class: 'grow' }, h('div', { class: 'bold', text: titulo }), sub ? h('div', { class: 'small muted', text: sub }) : null), ctrl);
   const body = [];
+  const acessos = h('details', { class: 'acc' }, h('summary', { text: 'Histórico, evolução e outros atalhos' }));
+  const acessosBody = h('div', { class: 'col gap-s' });
+  for (const [ic, label, rota] of [['chart', 'Evolução e peso', 'progresso'], ['history', 'Histórico de treinos', 'historico'], ['building', 'Minha academia', 'academia'], ['book', 'Sobre o FitCore', 'sobre']]) {
+    acessosBody.appendChild(btn(label, () => { location.hash = '#/' + rota; }, 'block plain sm', ic));
+  }
+  acessosBody.appendChild(btn('Registrar um problema de saúde', contarProblema, 'block plain sm', 'heart'));
+  acessos.appendChild(acessosBody);
+  body.push(sectionTitle('Mais opções'), acessos);
   // nome da saudação do Início (views/home.js)
   body.push(h('button', { class: 'card row click', type: 'button', id: 'ajuste-nome', onClick: () => folhaDoNome() }, icon('user', 'accent'),
-    h('div', { class: 'grow' }, h('div', { class: 'bold', text: 'Seu nome' }), h('div', { class: 'small muted', text: st.nome || 'Para a saudação do Início' })), icon('right', 's muted')));
+    h('div', { class: 'grow' }, h('div', { class: 'bold', text: 'Seu perfil' }), h('div', { class: 'small muted', text: st.nome || 'Nome e foto da tela inicial' })), icon('right', 's muted')));
   body.push(sectionTitle('Aparência'));
   body.push(h('div', { class: 'card col' }, h('div', { class: 'bold', text: 'Tema' }), seg([['auto', 'Automático'], ['escuro', 'Escuro'], ['claro', 'Claro']], st.tema, (v) => { set('tema', v); refresh(); }),
     // letra: 125% e 150% do tamanho do navegador (css/app.css); o zoom do aparelho continua valendo por cima

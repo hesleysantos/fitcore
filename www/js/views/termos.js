@@ -13,12 +13,12 @@
 import { h, sheet, btn } from '../ui.js';
 
 export const PRIVACIDADE = [
-  ['Sem conta e sem servidor.', 'O FitCore não tem cadastro nem servidor. Tudo o que você registra (treinos, corridas, peso, sono, alimentação, dores e respostas de saúde) fica só neste aparelho, guardado pelo navegador.'],
+  ['Sem conta e sem servidor.', 'O FitCore não tem cadastro nem servidor. Tudo o que você registra (treinos, corridas, distância do GPS, peso, sono, alimentação, dores, respostas de saúde e foto de perfil) fica só neste aparelho, guardado pelo navegador.'],
   ['Nada é enviado.', 'O aplicativo não manda seus dados para ninguém. Não tem anúncios, análise de uso, rastreadores nem conteúdo de outros sites, e a página bloqueia qualquer envio pela internet.'],
   ['A internet só baixa o aplicativo.', 'Ela serve para baixar os arquivos do aplicativo e as atualizações. O site fica no GitHub Pages, que registra e guarda o endereço IP de quem visita, por segurança, mesmo sem conta no GitHub. Seus registros não vão para lá.'],
   ['Backup e planilhas são seus.', 'Só são criados quando você pede, não têm senha e ficam onde você salvar. Guarde em lugar seu e envie só a quem você escolher.'],
   ['Como apagar tudo.', 'Em Ajustes, toque em “Apagar todos os meus dados”. Limpar os dados do site no navegador também apaga. Backups e planilhas que você salvou fora do aplicativo você mesmo apaga.'],
-  ['Permissões.', 'O aplicativo não pede localização, câmera, microfone nem contatos. A única permissão, opcional, é a de notificações, para avisar o fim do descanso.'],
+  ['Permissões.', 'A localização é opcional e só é pedida se você iniciar a medição de corrida por GPS. As coordenadas servem temporariamente para calcular a distância e são descartadas ao encerrar; o registro guarda apenas distância e tempo. A foto é escolhida por você na biblioteca de imagens, sem acesso contínuo à câmera. Notificações também são opcionais, para avisar o fim do descanso.'],
   ['Lei Geral de Proteção de Dados.', 'Pela LGPD (Lei 13.709/2018), dado sobre saúde é dado pessoal sensível (art. 5º, II), com regras mais rígidas de uso (art. 11). Por isso o FitCore não coleta nada: os dados ficam com você, que pode ver, exportar e apagar tudo a qualquer momento.'],
 ];
 export const TERMOS = [

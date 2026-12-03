@@ -74,3 +74,14 @@ test('o card distingue corrida de caminhada fora do plano', () => {
   assert.equal(textoCorridaForaDoPlano({ tipo: 'leve' }), 'Corrida fora do plano');
   assert.equal(textoCorridaForaDoPlano({ tipo: 'caminhada', local: 'esteira' }), 'Caminhada na esteira');
 });
+
+test('treino concluído na aba Treinos mostra acesso direto à edição', () => {
+  prepararPlanoAtivo();
+  mostrarSemana(0);
+  const hoje = new Date();
+  const inicio = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate(), 12).toISOString();
+  state.sessions = [{ id: 'sessao-hoje', planId: 'plano-teste', diaId: 'dia-teste', nome: 'Treino A', inicio, fim: inicio, itens: [] }];
+  const page = plansView();
+  const walk = (node) => [node, ...(node.children || []).flatMap(walk)];
+  assert.ok(walk({ children: page.body }).some((x) => x.tagName === 'button' && x.textContent.trim() === 'Editar feito'));
+});

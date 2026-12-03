@@ -138,9 +138,10 @@ export function historyView() {
   return { title: 'Histórico', back: '', body };
 }
 
-export function sessionDetailView(id) {
+export function sessionDetailView(id, editarAgora = false) {
   const s = state.sessions.find((x) => x.id === id);
   if (!s) return { redirect: 'historico' };
+  if (editarAgora && idEmEdicao !== id) { idEmEdicao = id; sessaoEmEdicao = null; }
   const body = [];
   const editando = idEmEdicao === id;
   const recente = Date.now() - Date.parse(s.fim) < 120000;

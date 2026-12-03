@@ -62,3 +62,11 @@ test('editar treino concluído atualiza séries e permite acrescentar exercício
   assert.equal(volumeSessao(state.sessions[0]), 625, 'volume e avaliações futuras passam a usar os valores corrigidos');
   assert.ok(EX_POR_ID.has(state.sessions[0].itens[1].ex));
 });
+
+test('atalho do dia do plano abre treino concluído já no editor', () => {
+  state.sessions = [{ id: 's-plano', planId: 'p1', diaId: 'd1', nome: 'Treino A', inicio: '2026-11-30T10:00:00.000Z', fim: '2026-11-30T11:00:00.000Z', nota: '', itens: [{ ex: 'supino-reto-barra', alvo: '8', descanso: 90, sets: [{ ok: true, kg: 30, reps: 8 }] }] }];
+  const detalhe = sessionDetailView('s-plano', true);
+  assert.ok(button({ children: detalhe.body }, 'Salvar correções'));
+  assert.ok(input({ children: detalhe.body }, 'Série 1, carga em kg, Supino reto com barra'));
+  assert.ok(input({ children: detalhe.body }, 'Série 1, repetições, Supino reto com barra'));
+});

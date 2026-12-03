@@ -33,7 +33,7 @@ export const LETRAS = ['normal', 'grande', 'muito']; // tamanhos de letra de Aju
 const defaults = () => ({
   v: VERSAO,
   // letra: tamanho do texto ('normal' | 'grande' | 'muito'); contraste: cores mais fortes (views/more.js, main.js)
-  settings: { tema: 'auto', descanso: 90, som: true, somAlerta: 'equilibrado', vibrar: true, telaLigada: true, animar: true, avisoFundo: false, somFaixa: false, letra: 'normal', contraste: false, voz: true, nome: '', trato: '' },
+  settings: { tema: 'auto', descanso: 90, som: true, somAlerta: 'equilibrado', vibrar: true, telaLigada: true, animar: true, avisoFundo: false, somFaixa: false, letra: 'normal', contraste: false, voz: true, nome: '', trato: '', fotoPerfil: '' },
   gym: { all: true, has: {} },
   plans: [],
   activePlan: '',
@@ -215,6 +215,8 @@ export function sanitize(raw, { doAparelho = false } = {}) {
     letra: oneOf(s.letra, LETRAS, 'normal'), contraste: bool(s.contraste, false),
     // saudação do Início: o nome (texto simples, até 24 letras) e o trato (bem-vindo, bem-vinda ou neutro)
     nome: limparNome(s.nome), trato: oneOf(s.trato, ['', 'o', 'a', 'n'], ''),
+    // JPEG compacto, escolhido pela pessoa. É incluído no backup, sem coordenadas ou dados externos.
+    fotoPerfil: typeof s.fotoPerfil === 'string' && s.fotoPerfil.length <= 220_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s.fotoPerfil) ? s.fotoPerfil : '',
   };
   const g = isObj(raw.gym) ? raw.gym : {};
   d.gym.all = bool(g.all, true);

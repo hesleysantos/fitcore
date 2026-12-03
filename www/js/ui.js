@@ -4,7 +4,7 @@
 const BLOCKED = new Set(['innerHTML', 'outerHTML', 'srcdoc', 'style']);
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // endereços permitidos em links e imagens: só rotas internas (#/...), arquivos do próprio app e blob: (download do backup)
-const URL_OK = /^(#|blob:|(?![a-z][a-z0-9+.-]*:)(?!\/\/)[\w./?=&%-]+$)/i;
+const URL_OK = /^(#|blob:|data:image\/(?:jpeg|png|webp);base64,|(?![a-z][a-z0-9+.-]*:)(?!\/\/)[\w./?=&%-]+$)/i;
 
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);
@@ -37,6 +37,7 @@ export const clear = (el) => { while (el.firstChild) el.removeChild(el.firstChil
 // ---------- ícones (traços simples) ----------
 const ICONS = {
   run: ['M14 5.5a1.6 1.6 0 100-3.2 1.6 1.6 0 000 3.2z', 'M6.5 11l3.2-3.4 3.3-.4 2 3.3 3.2 1', 'M13 7.2l-2.2 5 3.2 2.6.8 5.2', 'M10.8 12.2L9 16.5 4.5 18'],
+  walk: ['M12 5a2 2 0 100-4 2 2 0 000 4z', 'M11 7l-2 5 3 2-1 5', 'M9 12l-4 3', 'M12 14l4 2 2 5', 'M10 19l-4 3'],
   home: ['M3 11l9-8 9 8', 'M5 10v10h14V10', 'M10 20v-6h4v6'],
   dumbbell: ['M6.5 6.5v11', 'M17.5 6.5v11', 'M3 9v6', 'M21 9v6', 'M6.5 12h11'],
   list: ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'],
@@ -65,6 +66,8 @@ const ICONS = {
   flame: ['M12 22c4 0 7-3 7-7 0-3-2-5-3-7-1 2-2 2-3 2 0-3-1-6-4-8 0 4-4 6-4 12 0 4 3 8 7 8z'],
   trophy: ['M8 4h8v5a4 4 0 01-8 0V4z', 'M8 6H4v1a4 4 0 004 4', 'M16 6h4v1a4 4 0 01-4 4', 'M12 13v4', 'M8 21h8', 'M10 17h4v4h-4z'],
   calendar: ['M4 6h16v15H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4'],
+  map: ['M12 21s7-6.3 7-12a7 7 0 10-14 0c0 5.7 7 12 7 12z', 'M12 9a2 2 0 100-4 2 2 0 000 4z'],
+  stop: ['M6 6h12v12H6z'],
   filter: ['M3 5h18l-7 9v6l-4-2v-4L3 5z'],
   building: ['M4 21V5l8-2v18', 'M12 9h8v12', 'M2 21h20', 'M7 8h2', 'M7 12h2', 'M7 16h2', 'M15 13h2', 'M15 17h2'],
   download: ['M12 4v11', 'M7 11l5 5 5-5', 'M4 20h16'],
@@ -82,6 +85,7 @@ const ICONS = {
   more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
   star: ['M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.200 9.500l6.100-.900z'],
   phone: ['M7 2h10v20H7z', 'M11 18h2'],
+  image: ['M4 4h16v16H4z', 'M4 16l5-5 4 4 3-3 4 4', 'M15 9h.01'],
   food: ['M5 3v7a3 3 0 006 0V3', 'M8 3v18', 'M17 3c-2 2-3 5-3 8h3v10'],
   sound: ['M4 9v6h4l5 4V5L8 9H4z', 'M16.5 8.500a5 5 0 010 7'],
 };

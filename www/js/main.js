@@ -24,7 +24,7 @@ const ROUTES = [
   { re: /^exercicio\/([\w-]+)$/, view: exerciseView, tab: 'exercicios' },
   { re: /^sessao$/, view: sessionView, tab: 'treinos', noNav: true },
   { re: /^historico$/, view: historyView, tab: 'inicio' },
-  { re: /^historico\/([\w-]+)$/, view: sessionDetailView, tab: 'inicio' },
+  { re: /^historico\/([\w-]+)(\/editar)?$/, view: (id, editar) => sessionDetailView(id, !!editar), tab: 'inicio' },
   { re: /^progresso$/, view: progressView, tab: 'inicio' },
   { re: /^treinador$/, view: trainerView, tab: 'treinador' },
   { re: /^corrida$/, view: corridaView, tab: 'treinador' },
@@ -97,7 +97,7 @@ function render(keepScroll = false) {
   const y = keepScroll && path === lastPath ? window.scrollY : 0;
   if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = null; }
   let page;
-  try { page = route.view(...m.slice(1)) || {}; } catch { page = telaDeErro(); }
+  try { page = route.view(...m.slice(1)) || {}; } catch (e) { console.error('Falha ao abrir tela:', e); page = telaDeErro(); }
   if (page.redirect != null) { replace(page.redirect); return; } // pelo roteador, para o botão Voltar continuar certo
   clear(root);
   // barra superior

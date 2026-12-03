@@ -27,6 +27,7 @@ import { gastoDoDia, resumoGastoDoDia } from '../logic/gasto-dia.js';
 import { podeMarcarCorrida, corridaPerdidaEm, reajustarDepoisDaCorrida } from '../logic/perdido.js';
 import { botaoNaoCorri, linhaNaoCorrida } from './perdido.js';
 import { cargaDaSemana, cargaDoDia, aplicarCarga, desfazerCarga } from '../logic/carga-corrida.js';
+import { criarRastroGPS, adicionarPosicaoGPS, distanciaKmGPS } from '../logic/gps.js';
 
 let modo = 'auto'; // 'auto' | 'entrevista' | 'proposta'
 const ORDEM = [1, 2, 3, 4, 5, 6, 0];
@@ -839,6 +840,56 @@ function formulario(data, planejado, existente, aoFechar, manualNovo = false) {
   };
   drawMedidas();
   card.appendChild(medidas);
+  // O GPS é opcional. Só calcula distância enquanto esta tela fica aberta; coordenadas não são salvas.
+  let gpsWatch = null, gpsTimer = 0, gpsInicio = 0, gpsRastro = null, gpsAtivo = false;
+  const gpsInfo = h('div', { class: 'small muted', id: 'gps-status', 'aria-live': 'polite' });
+  const gpsAcoes = h('div', { class: 'row gap-s' });
+  const gpsBox = h('div', { class: 'card col gap-s', id: 'medicao-gps' },
+    h('div', { class: 'row gap-s' }, icon('map', 'accent'), h('div', { class: 'grow' }, h('div', { class: 'bold', text: 'Medir distância com GPS' }), h('div', { class: 'tiny muted', text: 'Opcional · sem internet · posições não ficam guardadas' }))),
+    h('p', { class: 'tiny muted', text: 'Para rua/pista: mantenha esta tela aberta, com o app em primeiro plano e a tela ligada. No iPhone, bloquear a tela ou sair do app pode interromper o GPS; para este uso, o registro só é viável se você puder deixar a tela ativa. Prédios, túneis e sinal fraco podem alterar a distância, e o GPS consome bateria. Esteira não usa GPS. Se não puder manter a tela ligada, use o relógio do aparelho e informe distância e tempo manualmente depois.' }),
+    gpsInfo, gpsAcoes);
+  const textoGPS = () => {
+    const km = distanciaKmGPS(gpsRastro);
+    const seg = gpsInicio ? Math.floor((Date.now() - gpsInicio) / 1000) : 0;
+    gpsInfo.textContent = `${gpsAtivo ? 'Medindo' : 'Medição encerrada'} · ${km.toFixed(2).replace('.', ',')} km · ${fmtClock(seg)}${gpsRastro && !gpsRastro.pontos ? ' · aguardando sinal GPS' : ''}`;
+  };
+  const salvarDadosGPS = () => {
+    if (!gpsInicio) return;
+    const km = distanciaKmGPS(gpsRastro);
+    if (km > 0) { dist.value = km.toFixed(2).replace('.', ','); comDistancia = true; drawMedidas(); }
+    const seg = Math.max(1, Math.floor((Date.now() - gpsInicio) / 1000));
+    definirTempoSegundos(seg);
+  };
+  const encerrarGPS = (mensagem = '') => {
+    if (gpsWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(gpsWatch);
+    gpsWatch = null; gpsAtivo = false; clearInterval(gpsTimer); gpsTimer = 0;
+    keepAwake(!!(state.run.cron && !state.run.cron.terminado && !state.run.cron.pausadoEm));
+    if (gpsInicio) salvarDadosGPS();
+    gpsAcoes.replaceChildren(btn('Iniciar GPS', iniciarGPS, 'primary sm', 'map'));
+    textoGPS();
+    if (mensagem) gpsInfo.textContent = mensagem;
+  };
+  function iniciarGPS() {
+    if (!navigator.geolocation || !window.isSecureContext) { gpsInfo.textContent = 'Este navegador não oferece GPS seguro. Informe a distância manualmente.'; return; }
+    if (gpsAtivo) { encerrarGPS('GPS encerrado. Confira a distância e o tempo antes de registrar.'); return; }
+    gpsRastro = criarRastroGPS(); gpsInicio = Date.now(); gpsAtivo = true; comDistancia = true; keepAwake(true); drawMedidas();
+    gpsInfo.textContent = 'Solicitando permissão de localização…';
+    gpsAcoes.replaceChildren(btn('Encerrar GPS', () => encerrarGPS('GPS encerrado. Confira a distância e o tempo antes de registrar.'), 'ghost sm', 'stop'));
+    gpsWatch = navigator.geolocation.watchPosition((pos) => {
+      adicionarPosicaoGPS(gpsRastro, pos);
+      const km = distanciaKmGPS(gpsRastro);
+      if (km > 0) dist.value = km.toFixed(2).replace('.', ',');
+      definirTempoSegundos(Math.floor((Date.now() - gpsInicio) / 1000));
+      atualizarPace(); textoGPS();
+    }, (erro) => {
+      const msg = erro && erro.code === 1 ? 'Permissão negada. Você ainda pode informar distância e tempo manualmente.' : 'Sinal de GPS indisponível. Confira a permissão/localização ou informe os dados manualmente.';
+      encerrarGPS(msg);
+    }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+    gpsTimer = setInterval(textoGPS, 1000);
+  }
+  gpsAcoes.appendChild(btn('Iniciar GPS', iniciarGPS, 'primary sm', 'map'));
+  gpsInfo.textContent = 'O GPS só começa quando você tocar em “Iniciar GPS”.';
+  card.appendChild(gpsBox);
   // Treino manual: o usuário define os trechos e registra o tempo real de cada um pelo relógio ou digitando depois.
   const boxIntervalos = h('div', { class: 'card col gap-s', id: 'registro-intervalos' });
   const listaIntervalos = h('div', { class: 'col gap-s' }), relogioIntervalos = h('div', { class: 'col gap-s' });
@@ -1022,6 +1073,7 @@ function formulario(data, planejado, existente, aoFechar, manualNovo = false) {
     }, 'primary grow', 'check')));
   return {
     card,
+    pararGPS: () => { if (gpsAtivo) encerrarGPS('Medição interrompida ao sair desta tela. Os dados preenchidos ficam no formulário até você sair.'); },
     definirTempo: (min) => { if (!durHI.value.trim() && !durMinI.value.trim() && !durSegI.value.trim()) { const m = Math.round(min); if (m >= 60) { durHI.value = String(Math.floor(m / 60)); durMinI.value = String(m % 60); } else durMinI.value = String(m); } },
     definirIntervalos: (xs) => { r.intervalos = xs.map((x) => ({ ...x })); definirTempoSegundos(xs.reduce((n, x) => n + x.seg, 0)); desenharIntervalos(); },
   };
@@ -1134,5 +1186,5 @@ export function corridaDiaView(data) {
   desenhar();
   body.push(area);
   if (!futuro && data !== hoje) body.push(btn('Registrar uma corrida de hoje', () => go('corrida/dia/' + hoje), 'block ghost sm', 'plus'));
-  return { title: 'Corrida', back: 'corrida', body, cleanup: () => { clearInterval(cronT); cronT = 0; const c = state.run.cron; if (!c || c.terminado || c.pausadoEm) cronLigado(false); } };
+  return { title: 'Corrida', back: 'corrida', body, cleanup: () => { if (form && form.pararGPS) form.pararGPS(); clearInterval(cronT); cronT = 0; const c = state.run.cron; if (!c || c.terminado || c.pausadoEm) cronLigado(false); } };
 }
