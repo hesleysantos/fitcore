@@ -21,7 +21,12 @@ function walk(dir, base = '') {
 }
 const files = walk(WWW);
 const hash = crypto.createHash('sha256');
-for (const f of files) { hash.update(f); hash.update(fs.readFileSync(path.join(WWW, f))); }
+for (const f of files) {
+  hash.update(f);
+  const content = fs.readFileSync(path.join(WWW, f));
+  // A mesma versão deve sair no Windows (CRLF) e no Linux/GitHub (LF).
+  hash.update(/\.(?:js|css|html|webmanifest)$/i.test(f) ? Buffer.from(content.toString('utf8').replace(/\r\n?/g, '\n'), 'utf8') : content);
+}
 const version = hash.digest('hex').slice(0, 12);
 
 const sw = `// Service worker do FitCore — gerado por tools/build-sw.mjs. Não edite à mão.

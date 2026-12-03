@@ -21,7 +21,11 @@ function walk(dir, base = '') {
 test('service worker está em dia com os arquivos de www/ (rode "npm run build" depois de qualquer mudança)', () => {
   const files = walk(WWW);
   const hash = crypto.createHash('sha256');
-  for (const f of files) { hash.update(f); hash.update(fs.readFileSync(path.join(WWW, f))); }
+  for (const f of files) {
+    hash.update(f);
+    const content = fs.readFileSync(path.join(WWW, f));
+    hash.update(/\.(?:js|css|html|webmanifest)$/i.test(f) ? Buffer.from(content.toString('utf8').replace(/\r\n?/g, '\n'), 'utf8') : content);
+  }
   const version = hash.digest('hex').slice(0, 12);
   const sw = fs.readFileSync(path.join(WWW, 'sw.js'), 'utf8');
   assert.ok(sw.includes(`const VERSION = '${version}'`), 'sw.js desatualizado: rode npm run build');
