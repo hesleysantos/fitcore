@@ -11,7 +11,7 @@ import { novoItem, alvoTexto, duracaoEstimada, pickExercises, subtitulo, folha }
 import { startSession, startFree } from './session.js';
 import { cartaoCombinado } from './combinado.js';
 import { cartaoAvaliacaoDoDia, cartaoAvaliacaoDoPlano } from './avaliacao.js';
-import { semanaEfetiva, deveMostrarRegistroRetroativo, podeMarcarCorrida, corridaPerdidaEm, nomeDoDia, ehFeriado } from '../logic/perdido.js';
+import { semanaEfetiva, deveMostrarRegistroRetroativo, podeMarcar, podeMarcarCorrida, corridaPerdidaEm, nomeDoDia, ehFeriado } from '../logic/perdido.js';
 import { botaoNaoTreinei, botaoNaoCorri, linhaNaoTreinado, linhaNaoCorrida, linhaTreinoRetroativo, folhaNaoTreinei, folhaRegistroRetroativo } from './perdido.js';
 import { situacaoDoPlano, cartaoVariacao } from './variacao.js';
 import { registrarTrocaManual } from '../logic/variacao.js';
