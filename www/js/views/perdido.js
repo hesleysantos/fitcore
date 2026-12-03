@@ -193,6 +193,20 @@ export function folhaRegistroRetroativo(data, aoMudar) {
   corpo.appendChild(btn('Marcar como não treinei', () => { s.close(); folhaNaoTreinei(data, aoMudar); }, 'block ghost'));
 }
 
+export function folhaRegistroCorridaRetroativa(data, aoMudar) {
+  const hoje = hojeK(), corpo = h('div', { class: 'col gap-s' });
+  if (!P.podeRegistrarCorridaRetroativa(state, data, hoje)) { toast('Esta corrida não pode ser alterada.'); return; }
+  const s = folha({ title: `Registro de corrida · ${P.DIAS[P.diaDaSemana(data)]}`, body: corpo });
+  corpo.appendChild(h('p', { class: 'small muted', text: 'Marque o que aconteceu. Se confirmar que correu sem registrar distância ou duração, o Treinador considera a adesão, mas o app não inventa volume, ritmo ou calorias.' }));
+  const salvar = (marca, mensagem) => {
+    if (!marca) { s.close(); toast('Não foi possível registrar esta corrida.'); return; }
+    update((st) => { st.perdidos = P.limparPerdidos([...(st.perdidos || []).filter((e) => !(e.tipo === 'corrida' && e.data === data)), marca]); });
+    s.close(); toast(mensagem); if (aoMudar) aoMudar();
+  };
+  corpo.appendChild(btn('Marcar como corri', () => salvar(P.marcaCorridaFeita(data, new Date().toISOString()), 'Corrida registrada como feita. Sem distância ou duração informadas.'), 'primary block', 'check'));
+  corpo.appendChild(btn('Marcar como não corri', () => salvar(P.marcaCorrida(data, new Date().toISOString()), 'Corrida registrada como não feita. O Treinador vai considerar isso.'), 'block ghost'));
+}
+
 export function linhaTreinoRetroativo(dia, aoMudar) {
   const e = dia.feitoRetroativo;
   return h('div', { class: 'treino row feito-retroativo', 'data-treino-feito-retroativo': dia.data },
@@ -349,6 +363,12 @@ export function linhaNaoTreinado(dia, nome, aoMudar, podeDesfazer = true) {
 }
 // Linha da corrida marcada como não feita (ou que mudou de dia)
 export function linhaNaoCorrida(entrada, nome, aoMudar, podeDesfazer = true) {
+  if (entrada.feito === true) {
+    return h('div', { class: 'treino row perdido', 'data-corrida-perdida': entrada.data, 'data-corrida-retroativa-feita': 'true' },
+      h('div', { class: 'grow' }, h('div', { class: 'row gap-s' }, h('span', { class: 'bold', text: nome || 'Corrida' }), badge('Corri', 'ok')),
+        h('div', { class: 'small muted', text: 'Confirmada sem distância ou duração; não altera volume nem calorias.' })),
+      podeDesfazer ? btn('Desfazer', () => desfazerMarca(entrada, aoMudar), 'sm ghost nao-treinei') : null);
+  }
   // feita depois, em outro dia (logic/perdido.js, reajustarDepoisDaCorrida)
   if (entrada.feitoEm) {
     return h('div', { class: 'treino row perdido', 'data-corrida-perdida': entrada.data, 'data-feito-em': entrada.feitoEm },

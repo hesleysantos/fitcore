@@ -126,7 +126,7 @@ function render(keepScroll = false) {
   window.scrollTo(0, y);
   if (entrouTreinos) setTimeout(() => {
     const hoje = document.querySelector('.card.dia.hl');
-    if (hoje && hoje.scrollIntoView) hoje.scrollIntoView({ block: 'start' });
+    if (hoje && hoje.scrollIntoView) hoje.scrollIntoView({ block: 'center' });
   }, 80);
 }
 

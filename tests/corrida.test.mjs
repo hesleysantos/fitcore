@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { minutosEquivalentes, PERGUNTAS, respostasCompletas, perfil, gerarPlano, motivoBloqueio, avisosBloqueio, ritmosDe, vdotDe, riegel, zonasDe, expandirBlocos, textoBloco, efeitoDaDor, orientacaoDor, planoDaSemana, treinoDoDia, resumoParaNutricao, inicioPara, diasDeForca, evolucao, alertas, dicas, limparRegistro, limparRegistros, MAX_REGISTROS, limparCorrida, retomarPlano, recordeSeg, resultadoValido, planoAtual, planoDaSemanaEm, efeitoDoFoco, planejadoDe, analiseDoRegistro, analiseRecente, guardarDoDia, diaLocal, fmtRitmo, fmtFaixa, fmtDuracao, somaDias, diaDaSemana, ETAPAS_CC, etapasDe } from '../www/js/logic/corrida.js';
 import { REFS_CORRIDA, FAQ_CORRIDA, TIPOS_TREINO } from '../www/js/data/corrida.js';
 import * as store from '../www/js/store.js';
+import * as P from '../www/js/logic/perdido.js';
 
 const base = { experiencia: 'regular', kmSemana: 25, longoAtual: 10, provas: '5a10', pausa: 'treinando', objetivo: 'prova', distancia: '10', semanasProva: 12, temAlvo: 'nao', resultado: '5', resultadoMin: 27.5, dias: ['2', '4', '6', '0'], diaLongo: 'auto', tempo: '60', tempoLongo: '120', aparelho: 'gps', local: 'rua', idade: 35, peso: 72, altura: 175, lesao12m: 'nao', limitacoes: ['nenhuma'], condicoes: ['nenhuma'], triagem: ['nenhum'] };
 const novato = { experiencia: 'nunca', objetivo: 'comecar', dias: ['1', '3', '5'], diaLongo: 'auto', tempo: '45', aparelho: 'nada', local: 'rua', idade: 30, peso: 70, altura: 170, lesao12m: 'nao', limitacoes: ['nenhuma'], condicoes: ['nenhuma'], triagem: ['nenhum'] };
@@ -902,7 +903,7 @@ test('análise recente e padrões: o plano muda quando o desvio se repete', () =
   assert.equal(planoAtual({ ...st, runs: extra.runs.slice(0, -1) }, dataForte).semanas[5].dias.find((d) => d.wd === forte.wd).intensidade, 'forte');
   // treinos do plano sem registro: aparecem como faltas (só para quem registra)
   assert.deepEqual(analiseRecente(st, hoje).faltas, [], 'sem nenhum registro, não dá para saber o que foi feito');
-  assert.deepEqual(analiseRecente(null, hoje), { itens: [], faltas: [], padroes: [], contagem: { dentro: 0, acima: 0, abaixo: 0, livre: 0, sem: 0 } });
+  assert.deepEqual(analiseRecente(null, hoje), { itens: [], faltas: [], feitasSemDados: [], padroes: [], contagem: { dentro: 0, acima: 0, abaixo: 0, livre: 0, sem: 0 } });
   // leves com esforço alto: padrão e plano que segura o volume
   const pesados = analiseRecente({ ...st, runs: runs.map((r) => (r.tipo === 'leve' || r.tipo === 'regenerativo' ? { ...r, durMin: r.plan.durMin, pse: 6 } : r)) }, hoje);
   assert.ok(pesados.padroes.some((x) => x.id === 'leve_pesado'));
@@ -943,6 +944,28 @@ test('semana navegável: passada, atual, futura, antes do início e depois do fi
   // sem plano, datas inválidas
   assert.equal(planoDaSemanaEm({ run: limparCorrida({}) }, hoje, '2026-11-30'), null);
   assert.equal(planoDaSemanaEm(st, hoje, 'x'), null);
+});
+
+test('corrida retroativa: confirma adesão em até 14 dias sem inventar distância e sem contar como falta', () => {
+  const a = { ...base, dias: ['2', '3', '4', '6'], semanasProva: 12 };
+  const st = estado(a, '2026-11-15', inicioPara(a, '2026-11-15'));
+  const hoje = '2026-12-02', data = '2026-11-26';
+  const sem = planoDaSemanaEm(st, hoje, '2026-11-23');
+  const treino = sem.dias[4];
+  assert.ok(treino && treino.tipo !== 'descanso', 'o dia escolhido tem corrida prevista no histórico do plano');
+  const mostrado = { ...st, runs: [reg('corrida-antes', '2026-11-20', 'leve', 5, 31, 3)], run: { ...st.run, mostrados: [{ data, tipo: treino.tipo, nome: treino.nome, distKm: treino.distKm, durMin: treino.durMin, un: treino.un }] } };
+  assert.equal(P.podeRegistrarCorridaRetroativa(mostrado, data, hoje), true);
+  assert.equal(P.podeRegistrarCorridaRetroativa(mostrado, '2026-11-17', hoje), false, '15 dias atrás já passou da janela');
+  assert.equal(P.podeRegistrarCorridaRetroativa(mostrado, hoje, hoje), false, 'o dia atual usa o fluxo normal');
+
+  const feita = P.marcaCorridaFeita(data, '2026-12-02T12:00:00.000Z');
+  assert.deepEqual(feita, { tipo: 'corrida', data, em: '2026-12-02T12:00:00.000Z', feito: true });
+  const registrada = { ...mostrado, perdidos: P.limparPerdidos([feita]) };
+  assert.equal(P.podeRegistrarCorridaRetroativa(registrada, data, hoje), false, 'não oferece outro registro no mesmo dia');
+  const analise = analiseRecente(registrada, hoje);
+  assert.ok(analise.feitasSemDados.some((x) => x.data === data));
+  assert.equal(analise.faltas.some((x) => x.data === data), false, 'a confirmação não aparece como treino perdido');
+  assert.equal(registrada.runs.length, 1, 'não cria distância ou duração fictícia');
 });
 
 // ---------- quinta rodada: análise coerente, treino mostrado, lesões e questionário ----------

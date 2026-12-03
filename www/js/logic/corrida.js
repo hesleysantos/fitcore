@@ -1825,7 +1825,7 @@ export function analiseDoRegistro(st0, hoje, registro0) {
 // Últimas corridas com a análise de cada uma, os treinos que o plano mostrou e ficaram sem registro, e os padrões que se repetem.
 export function analiseRecente(st0, hoje, n = 5) {
   const st = naoMedeDe(st0) ? { ...st0, runs: distanciaDoTreinador(st0.runs, true) } : st0;
-  const out = { itens: [], faltas: [], padroes: [], contagem: { dentro: 0, acima: 0, abaixo: 0, livre: 0, sem: 0 } };
+  const out = { itens: [], faltas: [], feitasSemDados: [], padroes: [], contagem: { dentro: 0, acima: 0, abaixo: 0, livre: 0, sem: 0 } };
   if (!st || !diaValido(hoje)) return out;
   const runs = limparRegistros(st.runs).filter((r) => r.data <= hoje);
   // um item por dia (as corridas do mesmo dia são analisadas juntas)
@@ -1840,10 +1840,12 @@ export function analiseRecente(st0, hoje, n = 5) {
   try { p = planoAtual(st, hoje); } catch { p = null; }
   const mostrados = limparMostrados(st.run && st.run.mostrados);
   const recentes = runs.filter((r) => diasEntre(r.data, hoje) <= 28);
+  const feitasSemDados = new Set((Array.isArray(st.perdidos) ? st.perdidos : []).filter((e) => e && e.tipo === 'corrida' && e.feito === true).map((e) => e.data));
   const corridaMostrada = (m) => m.tipo && m.tipo !== 'caminhada' && m.tipo !== 'descanso';
   // faltas: corridas que o plano MOSTROU nos últimos 14 dias e ficaram sem registro (só para quem registra)
-  if (recentes.length) for (const m of mostrados) {
-    if (m.data >= hoje || diasEntre(m.data, hoje) > 14 || m.data < recentes[0].data || !corridaMostrada(m) || runs.some((r) => r.data === m.data)) continue;
+  if (recentes.length || feitasSemDados.size) for (const m of mostrados) {
+    if (m.data >= hoje || diasEntre(m.data, hoje) > 14 || (recentes.length && m.data < recentes[0].data) || !corridaMostrada(m) || runs.some((r) => r.data === m.data)) continue;
+    if (feitasSemDados.has(m.data)) { out.feitasSemDados.push({ data: m.data, tipo: m.tipo, nome: m.nome || TIPOS_TREINO[m.tipo].nome }); continue; }
     out.faltas.push({ data: m.data, tipo: m.tipo, nome: m.nome || TIPOS_TREINO[m.tipo].nome, forte: INTENS[m.tipo] === 'forte' });
   }
   // padrões: o texto só afirma o que o plano de fato está fazendo

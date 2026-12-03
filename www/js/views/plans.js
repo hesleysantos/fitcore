@@ -11,8 +11,8 @@ import { novoItem, alvoTexto, duracaoEstimada, pickExercises, subtitulo, folha }
 import { startSession, startFree } from './session.js';
 import { cartaoCombinado } from './combinado.js';
 import { cartaoAvaliacaoDoDia, cartaoAvaliacaoDoPlano } from './avaliacao.js';
-import { semanaEfetiva, deveMostrarRegistroRetroativo, podeMarcar, podeMarcarCorrida, corridaPerdidaEm, nomeDoDia, ehFeriado } from '../logic/perdido.js';
-import { botaoNaoTreinei, botaoNaoCorri, linhaNaoTreinado, linhaNaoCorrida, linhaTreinoRetroativo, folhaNaoTreinei, folhaRegistroRetroativo } from './perdido.js';
+import { semanaEfetiva, deveMostrarRegistroRetroativo, podeMarcar, podeMarcarCorrida, podeRegistrarCorridaRetroativa, corridaPerdidaEm, nomeDoDia, ehFeriado } from '../logic/perdido.js';
+import { botaoNaoTreinei, botaoNaoCorri, linhaNaoTreinado, linhaNaoCorrida, linhaTreinoRetroativo, folhaNaoTreinei, folhaRegistroRetroativo, folhaRegistroCorridaRetroativa } from './perdido.js';
 import { situacaoDoPlano, cartaoVariacao } from './variacao.js';
 import { registrarTrocaManual } from '../logic/variacao.js';
 import { diasBloqueados } from '../logic/dias-livres.js';
@@ -337,7 +337,11 @@ export function plansView() {
     const corridaPerdida = c && !c.feito ? corridaPerdidaEm(state, c.data) : null;
     if (marcaMovida) card.appendChild(linhaNaoCorrida(marcaMovida, String(movida.nome || 'Corrida'), refresh, semanaVista === 0));
     else if (corridaPerdida) card.appendChild(linhaNaoCorrida(corridaPerdida, String(c.nome || 'Corrida'), refresh, semanaVista === 0));
-    else if (c) { card.appendChild(blocoCorrida(c)); if (c.estimado && !c.feito) card.appendChild(h('div', { class: 'tiny muted', text: 'Previsão de hoje para esse dia (o que foi mostrado na época não ficou guardado).' })); }
+    else if (c) {
+      card.appendChild(blocoCorrida(c));
+      if (c.estimado && !c.feito) card.appendChild(h('div', { class: 'tiny muted', text: 'Previsão de hoje para esse dia (o que foi mostrado na época não ficou guardado).' }));
+      if (semanaVista < 0 && podeRegistrarCorridaRetroativa(state, c.data, hojeK)) card.appendChild(btn('Registrar se corri', () => folhaRegistroCorridaRetroativa(c.data, refresh), 'sm plain nao-treinei'));
+    }
     for (const x of extras) {
       const partes = [x.distKm ? String(x.distKm).replace('.', ',') + ' km' : '', x.durMin ? Math.round(x.durMin) + ' min' : ''].filter(Boolean).join(' · ');
       card.appendChild(h('div', { class: 'treino row', 'data-extra': String(x.id || '') }, h('div', { class: 'grow' }, h('div', { class: 'bold', text: x.local === 'esteira' ? 'Esteira feita fora do plano' : 'Corrida feita fora do plano' }), h('div', { class: 'small muted', text: partes || 'Registrada neste dia' })), btn('Ver', () => go('corrida/dia/' + x.data), 'sm ghost')));

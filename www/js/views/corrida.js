@@ -456,8 +456,9 @@ function painel() {
   // 4. seções fechadas
   // o que foi feito contra o que estava no plano
   const feitos = analiseRecente(state, hoje);
-  if (feitos.itens.length) {
-    const card = accId('como-foram', `Como foram os seus treinos (${feitos.itens.length})`,
+  if (feitos.itens.length || feitos.feitasSemDados.length) {
+    const quantidade = feitos.itens.length + feitos.feitasSemDados.length;
+    const card = accId('como-foram', `Como foram os seus treinos (${quantidade})`,
       h('p', { class: 'small muted', text: 'Cada corrida registrada, comparada com o treino do dia. Toque para ver a análise.' }));
     const dentro = card.lastChild;
     for (const { registro: r, analise: a } of feitos.itens) {
@@ -465,6 +466,7 @@ function painel() {
         h('div', { class: 'grow' }, h('div', { class: 't', text: `${fmtDia(r.data)} · ${TIPOS_TREINO[r.tipo] ? TIPOS_TREINO[r.tipo].nome : 'Corrida'}` }), h('div', { class: 's', text: (a.itens.find((x) => x.tom === 'warn') || a.itens.find((x) => x.tom !== 'ok') || a.itens[0]).texto })),
         seloAnalise(a)));
     }
+    if (feitos.feitasSemDados.length) dentro.appendChild(h('p', { class: 'small muted', text: `${plural(feitos.feitasSemDados.length, 'corrida confirmada', 'corridas confirmadas')} sem distância ou duração. A adesão é considerada; o volume, o ritmo e as calorias não são estimados.` }));
     for (const pd of feitos.padroes) dentro.appendChild(h('div', { class: 'dica plana atencao' }, h('div', { class: 'dica-ic' }, icon('info')), h('div', { class: 'grow' }, h('div', { class: 'small', text: pd.texto }), porQue('', pd.refs, 'Fontes'))));
     if (feitos.faltas.length) dentro.appendChild(h('p', { class: 'small muted', text: `${plural(feitos.faltas.length, 'treino do plano ficou', 'treinos do plano ficaram')} sem registro nas últimas 2 semanas. Treino perdido não se repõe: siga o plano.` }));
     body.push(card);

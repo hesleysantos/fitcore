@@ -22,5 +22,5 @@ test('a aba Treinos mantém segunda a domingo, preserva o destaque de hoje e sol
   assert.match(plans, /class: 'card col dia' \+ \(wd === hojeWd \? ' hl' : ''\)/, 'o cartão atual continua destacado');
   assert.doesNotMatch(plans, /semana\.insertBefore\(cartaoHoje/, 'o cartão atual não é retirado da ordem da semana');
   assert.match(main, /const entrouTreinos = path === 'treinos' && \(path !== lastPath \|\| !keepScroll\)/);
-  assert.match(main, /hoje\.scrollIntoView\(\{ block: 'start' \}\)/, 'ao abrir Treinos, a rolagem vai para o cartão atual');
+  assert.match(main, /hoje\.scrollIntoView\(\{ block: 'center' \}\)/, 'ao abrir Treinos, o cartão atual fica centralizado na tela');
 });

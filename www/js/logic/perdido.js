@@ -112,6 +112,8 @@ export function limparPerdido(x) {
     return planId && diaId && ex ? { tipo: 'extra', data: x.data, planId, diaId, em, extra: ex } : null;
   }
   if (x.tipo === 'corrida') {
+    // Registro retroativo simples: confirma adesão sem inventar distância, duração ou calorias.
+    if (x.feito === true) return comMotivo({ tipo: 'corrida', data: x.data, em, feito: true });
     // feitoEm: a corrida foi feita depois, nesse dia (reajustarDepoisDaCorrida); com ela, não há mais dia novo
     const feitoEm = diaOk(x.feitoEm) && segundaDe(x.feitoEm) === segundaDe(x.data) && x.feitoEm >= x.data ? x.feitoEm : '';
     const para = !feitoEm && diaOk(x.para) && x.para !== x.data && segundaDe(x.para) === segundaDe(x.data) ? x.para : '';
@@ -683,6 +685,20 @@ export function podeMarcarCorrida(st, data, hoje) {
   } catch { return false; }
 }
 export const marcaCorrida = (data, em, motivo = '') => limparPerdido({ tipo: 'corrida', data, em, motivo });
+export const marcaCorridaFeita = (data, em) => limparPerdido({ tipo: 'corrida', data, em, feito: true });
+// Uma corrida de até 14 dias atrás pode ser corrigida na semana passada, sem remarcar a agenda.
+export function podeRegistrarCorridaRetroativa(st, data, hoje) {
+  if (!st || !diaOk(data) || !diaOk(hoje) || data >= hoje) return false;
+  const diasAtras = Math.floor((Date.parse(hoje + 'T12:00:00Z') - Date.parse(data + 'T12:00:00Z')) / DIA_MS);
+  if (diasAtras < 1 || diasAtras > 14) return false;
+  if ((Array.isArray(st.runs) ? st.runs : []).some((r) => r && r.data === data)) return false;
+  if ((Array.isArray(st.perdidos) ? st.perdidos : []).some((e) => e && e.tipo === 'corrida' && e.data === data)) return false;
+  try {
+    const semana = planoDaSemanaEm(st, hoje, segundaDe(data));
+    const treino = semana && Array.isArray(semana.dias) && !semana.foraDoPlano ? semana.dias[diaDaSemana(data)] : null;
+    return !!treino && treino.tipo !== 'descanso';
+  } catch { return false; }
+}
 export const corridaPerdidaEm = (st, data) => (Array.isArray(st && st.perdidos) ? st.perdidos.find((e) => e && e.tipo === 'corrida' && e.data === data) || null : null);
 
 // ---------- desfazer ----------
@@ -732,8 +748,8 @@ export function semanaDoChat(st, data, hoje) {
     // o dia de origem de uma corrida que mudou de dia fica sem corrida no plano (logic/corrida.js, `movidas`)
     const mv = semC && Array.isArray(semC.movidas) && !semC.foraDoPlano ? semC.movidas[d.wd] : null;
     const corrida = c && c.tipo !== 'descanso' ? {
-      nome: String(c.nome || 'Corrida'), chave: ehChave(c), feita: !!c.feito || runs.some((r) => r && r.data === d.data),
-      perdida: !!marca && !marca.para, movidaPara: marca && marca.para ? marca.para : '', movidaDe: c.movidaDe || '', motivo: (marca && marca.motivo) || '',
+      nome: String(c.nome || 'Corrida'), chave: ehChave(c), feita: !!c.feito || runs.some((r) => r && r.data === d.data) || !!(marca && marca.feito),
+      perdida: !!marca && !marca.para && !marca.feito, movidaPara: marca && marca.para ? marca.para : '', movidaDe: c.movidaDe || '', motivo: (marca && marca.motivo) || '',
     } : mv ? { nome: String(mv.nome || 'Corrida'), chave: false, feita: false, perdida: false, movidaPara: mv.para, movidaDe: '', motivo: (marca && marca.motivo) || '' } : null;
     return {
       data: d.data, wd: d.wd, diaId: d.diaId, nome: dia ? dia.nome : '', feito: sessoes.some((s) => diaLocal(s.inicio) === d.data),
