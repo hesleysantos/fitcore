@@ -37,6 +37,7 @@ test('política de segurança (CSP) estrita e sem recursos externos', () => {
   const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html);
   assert.ok(csp, 'CSP ausente');
   for (const d of ["default-src 'none'", "script-src 'self'", "style-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "require-trusted-types-for 'script'"]) assert.ok(csp[1].includes(d), 'falta na CSP: ' + d);
+  assert.match(csp[1], /img-src 'self' blob: data:/, 'a prévia local da foto de perfil precisa permitir blob:');
   assert.ok(!/unsafe-inline|unsafe-eval|\*|https?:/.test(csp[1]), 'CSP permissiva');
   assert.ok(!/<script(?![^>]*src=)[^>]*>/.test(html), 'script embutido no HTML');
   assert.ok(!/ style=|onclick=|onload=/.test(html), 'estilo ou evento embutido no HTML');

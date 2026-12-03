@@ -85,8 +85,8 @@ export function folhaDoNome() {
     if (urlRecorte) URL.revokeObjectURL(urlRecorte);
     urlRecorte = URL.createObjectURL(file);
     try {
-      const img = new Image(); img.src = urlRecorte;
-      await new Promise((ok, falha) => { img.onload = ok; img.onerror = falha; });
+      const img = new Image();
+      await new Promise((ok, falha) => { img.onload = ok; img.onerror = () => falha(new Error('imagem não decodificada')); img.src = urlRecorte; });
       if (!img.naturalWidth || !img.naturalHeight) throw new Error('foto inválida');
       imagemRecorte = img; zoomAtual = 1; panX = 0; panY = 0; zoom.value = '1';
       editorRecorte.hidden = false; canvas.hidden = false; zoom.hidden = false; acoesRecorte.hidden = false;

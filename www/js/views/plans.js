@@ -283,7 +283,7 @@ export function plansView() {
   // treino mudado só nesta semana (logic/ajuste-semana.js): a contagem é a da semana, com o selo e o "Desfazer"
   const blocoTreino = (d0, wd = null, ef = null) => { const dataK = wd != null ? dateKey(dataDe(wd)) : ''; const d = dataK ? { ...d0, itens: itensDoDia(state, plan.id, d0.id, dataK) } : d0; const feita = dataK ? sessaoFeitaEm(d0, dataK) : null; return h('div', { class: 'treino col gap-s', 'data-treino': d.id, ...(ef && ef.veioDe ? { 'data-movido': ef.veioDe } : {}) },
     h('div', { class: 'row top' },
-      h('div', { class: 'grow' }, h('h3', { text: d.nome }), h('div', { class: 'small muted', text: d.foco || 'Sem descrição' }),
+      h('div', { class: 'grow' }, h('div', { class: 'row between gap-s' }, h('h3', { text: d.nome }), feita ? badge('Feito', 'ok') : null), h('div', { class: 'small muted', text: d.foco || 'Sem descrição' }),
         ef && ef.veioDe ? h('div', { class: 'small', text: `Veio de ${nomeDoDia(ef.veioDe, hojeK)}.` }) : null,
         h('div', { class: 'tiny muted mt', text: d.itens.length ? `${plural(d.itens.length, 'exercício', 'exercícios')} · cerca de ${duracaoEstimada(d)} min` : 'Nenhum exercício ainda' })),
       ef && ef.veioDe ? badge('Movido', 'acc') : wd != null ? chipAgenda(wd, d) : h('button', { class: 'chip sm', type: 'button', onClick: () => diaSheet(plan, d) }, 'Definir dia')),

@@ -84,6 +84,8 @@ test('treino concluído na aba Treinos oferece Ver treino, com edição dentro d
   const page = plansView();
   const walk = (node) => [node, ...(node.children || []).flatMap(walk)];
   const botoes = walk({ children: page.body }).filter((x) => x.tagName === 'button').map((x) => x.textContent.trim());
+  const treino = walk({ children: page.body }).find((x) => x.attrs?.['data-treino'] === 'dia-teste');
   assert.ok(botoes.includes('Ver treino'));
   assert.equal(botoes.includes('Editar feito'), false, 'não há um botão de edição duplicado fora do card');
+  assert.ok(treino && walk(treino).some((x) => x.textContent.trim() === 'Feito'), 'o treino de musculação concluído exibe seu próprio selo');
 });
