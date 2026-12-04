@@ -58,9 +58,17 @@ test('foto de perfil oferece zoom claro, ajustável e com avatar um pouco maior 
   assert.equal(valor.textContent, '200%');
 
   const fotoAnterior = state.settings.fotoPerfil;
+  const nomeAnterior = state.settings.nome;
   state.settings.fotoPerfil = 'data:image/jpeg;base64,AA==';
+  state.settings.nome = 'Ana';
   const home = homeView();
   const avatar = all({ children: home.body }).find((n) => n.attrs?.['aria-label'] === 'Abrir seu perfil');
   assert.match(avatar.className, /com-foto/);
+  assert.doesNotMatch(avatar.className, /nome-longo/, 'nome curto mantém o avatar maior');
+  state.settings.nome = 'Verônica Cunha com um nome bastante comprido';
+  const homeNomeLongo = homeView();
+  const avatarNomeLongo = all({ children: homeNomeLongo.body }).find((n) => n.attrs?.['aria-label'] === 'Abrir seu perfil');
+  assert.match(avatarNomeLongo.className, /nome-longo/, 'nome longo reduz um pouco o avatar para preservar o espaço do texto');
   state.settings.fotoPerfil = fotoAnterior;
+  state.settings.nome = nomeAnterior;
 });

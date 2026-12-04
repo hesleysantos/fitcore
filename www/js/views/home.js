@@ -143,13 +143,15 @@ export function folhaDoNome() {
 
 function cabecalho(hoje) {
   const nome = state.settings.nome;
+  const saudacaoNome = nome ? `${saudacao()}, ${nome}!` : `${saudacao()}!`;
+  const nomeLongo = saudacaoNome.length >= 24;
   return h('div', { class: 'hero', id: 'inicio-saudacao' },
     h('div', { class: 'grow' },
       h('div', { class: 'hero-data', text: `${DIAS_LONGO[hoje.getDay()]}, ${hoje.getDate()} de ${MESES[hoje.getMonth()]}` }),
-      h('h1', { text: nome ? `${saudacao()}, ${nome}!` : `${saudacao()}!` }),
+      h('h1', { text: saudacaoNome }),
       h('p', { class: 'hero-sub', text: boasVindas() }),
       nome ? null : btn('Dizer meu nome', folhaDoNome, 'plain sm hero-nome')),
-  h('button', { class: 'hero-av' + (state.settings.fotoPerfil ? ' com-foto' : ''), type: 'button', 'aria-label': 'Abrir seu perfil', onClick: folhaDoNome }, state.settings.fotoPerfil ? h('img', { class: 'hero-av-foto', src: state.settings.fotoPerfil, alt: '' }) : nome ? nome[0].toUpperCase() : icon('user')));
+  h('button', { class: 'hero-av' + (state.settings.fotoPerfil ? ` com-foto${nomeLongo ? ' nome-longo' : ''}` : ''), type: 'button', 'aria-label': 'Abrir seu perfil', onClick: folhaDoNome }, state.settings.fotoPerfil ? h('img', { class: 'hero-av-foto', src: state.settings.fotoPerfil, alt: '' }) : nome ? nome[0].toUpperCase() : icon('user')));
 }
 
 // linha do resumo de hoje: ícone, o quê, detalhe e a situação; toca e abre o cartão completo
