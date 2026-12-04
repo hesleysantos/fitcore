@@ -46,12 +46,19 @@ export function folhaDoNome() {
   const foto = h('img', { class: 'perfil-foto', src: state.settings.fotoPerfil || '', alt: 'Foto de perfil', hidden: !state.settings.fotoPerfil });
   const arquivo = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, 'aria-label': 'Escolher foto de perfil' });
   const canvas = h('canvas', { class: 'perfil-recorte-canvas', width: '256', height: '256', hidden: true, tabindex: '0', 'aria-label': 'Arraste para posicionar o recorte quadrado da foto' });
-  const zoom = h('input', { class: 'input', type: 'range', min: '1', max: '3', step: '0.05', value: '1', hidden: true, 'aria-label': 'Zoom da foto de perfil' });
-  const orientacao = h('div', { class: 'tiny muted', text: 'Arraste a foto para posicionar. Use o controle para aproximar ou afastar.' });
+  const zoom = h('input', { id: 'perfil-foto-zoom', class: 'perfil-zoom-slider grow', type: 'range', min: '100', max: '300', step: '5', value: '100', 'aria-label': 'Ajustar zoom da foto', 'aria-valuetext': '100%' });
+  const zoomValor = h('output', { class: 'small muted', for: 'perfil-foto-zoom', text: '100%' });
+  const zoomControles = h('div', { class: 'perfil-zoom col gap-xs', hidden: true },
+    h('div', { class: 'row between gap-s' }, h('label', { class: 'small bold', for: 'perfil-foto-zoom', text: 'Ajustar zoom' }), zoomValor),
+    h('div', { class: 'row gap-s' },
+      h('button', { class: 'chip sm', type: 'button', 'aria-label': 'Afastar foto', onClick: () => ajustarZoom(-10) }, '−'),
+      zoom,
+      h('button', { class: 'chip sm', type: 'button', 'aria-label': 'Aproximar foto', onClick: () => ajustarZoom(10) }, '+')));
+  const orientacao = h('div', { class: 'tiny muted', text: 'Arraste a foto para posicionar. Use os controles de zoom para escolher o recorte.' });
   const salvarFoto = btn('Salvar foto', () => gravarFoto(), 'primary grow', 'check');
   const cancelarRecorte = btn('Cancelar recorte', () => limparRecorte(), 'ghost grow', 'close');
   const acoesRecorte = h('div', { class: 'row gap-s', hidden: true }, cancelarRecorte, salvarFoto);
-  const editorRecorte = h('div', { class: 'perfil-recorte col gap-s', hidden: true }, canvas, orientacao, zoom, acoesRecorte);
+  const editorRecorte = h('div', { class: 'perfil-recorte col gap-s', hidden: true }, canvas, orientacao, zoomControles, acoesRecorte);
   let imagemRecorte = null, urlRecorte = '', zoomAtual = 1, panX = 0, panY = 0, arrastando = null;
   const pintarRecorte = () => {
     if (!imagemRecorte) return;
@@ -73,7 +80,15 @@ export function folhaDoNome() {
     pintarRecorte();
   });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(ev, () => { arrastando = null; });
-  zoom.addEventListener('input', () => { zoomAtual = Number(zoom.value) || 1; pintarRecorte(); });
+  function ajustarZoom(delta) {
+    zoom.value = String(Math.min(300, Math.max(100, (Number(zoom.value) || 100) + delta)));
+    zoomAtual = Number(zoom.value) / 100;
+    const valor = `${zoom.value}%`;
+    zoomValor.value = valor; zoomValor.textContent = valor;
+    zoom.setAttribute('aria-valuetext', valor);
+    pintarRecorte();
+  }
+  zoom.addEventListener('input', () => ajustarZoom(0));
   const limparRecorte = () => {
     if (urlRecorte) URL.revokeObjectURL(urlRecorte);
     urlRecorte = ''; imagemRecorte = null; arquivo.value = ''; editorRecorte.hidden = true;
@@ -88,8 +103,8 @@ export function folhaDoNome() {
       const img = new Image();
       await new Promise((ok, falha) => { img.onload = ok; img.onerror = () => falha(new Error('imagem não decodificada')); img.src = urlRecorte; });
       if (!img.naturalWidth || !img.naturalHeight) throw new Error('foto inválida');
-      imagemRecorte = img; zoomAtual = 1; panX = 0; panY = 0; zoom.value = '1';
-      editorRecorte.hidden = false; canvas.hidden = false; zoom.hidden = false; acoesRecorte.hidden = false;
+      imagemRecorte = img; zoomAtual = 1; panX = 0; panY = 0; zoom.value = '100'; zoomValor.value = '100%'; zoomValor.textContent = '100%'; zoom.setAttribute('aria-valuetext', '100%');
+      editorRecorte.hidden = false; canvas.hidden = false; zoomControles.hidden = false; acoesRecorte.hidden = false;
       pintarRecorte();
     } catch { toast('Não foi possível abrir essa foto. Tente outra imagem.'); limparRecorte(); }
   };
@@ -134,7 +149,7 @@ function cabecalho(hoje) {
       h('h1', { text: nome ? `${saudacao()}, ${nome}!` : `${saudacao()}!` }),
       h('p', { class: 'hero-sub', text: boasVindas() }),
       nome ? null : btn('Dizer meu nome', folhaDoNome, 'plain sm hero-nome')),
-    h('button', { class: 'hero-av', type: 'button', 'aria-label': 'Abrir seu perfil', onClick: folhaDoNome }, state.settings.fotoPerfil ? h('img', { class: 'hero-av-foto', src: state.settings.fotoPerfil, alt: '' }) : nome ? nome[0].toUpperCase() : icon('user')));
+  h('button', { class: 'hero-av' + (state.settings.fotoPerfil ? ' com-foto' : ''), type: 'button', 'aria-label': 'Abrir seu perfil', onClick: folhaDoNome }, state.settings.fotoPerfil ? h('img', { class: 'hero-av-foto', src: state.settings.fotoPerfil, alt: '' }) : nome ? nome[0].toUpperCase() : icon('user')));
 }
 
 // linha do resumo de hoje: ícone, o quê, detalhe e a situação; toca e abre o cartão completo

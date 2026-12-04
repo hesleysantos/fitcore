@@ -54,6 +54,14 @@ test('política de segurança (CSP) estrita e sem recursos externos', () => {
   }
 });
 
+test('rolagem por toque continua ativa, sem zoom de página por pinça ou toque duplo', () => {
+  const css = fs.readFileSync(path.join(WWW, 'css', 'app.css'), 'utf8');
+  assert.match(css, /html\s*\{[^}]*touch-action:\s*pan-x\s+pan-y;/, 'a página mantém gestos de rolagem sem liberar zoom da página');
+  assert.match(css, /body\s*\{[^}]*touch-action:\s*pan-x\s+pan-y;/, 'a área principal segue a mesma regra de toque');
+  const html = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /user-scalable\s*=\s*no|maximum-scale\s*=\s*1/i, 'não restringe o zoom pelo viewport, que pode afetar acessibilidade');
+});
+
 test('código do app não usa recursos perigosos nem faz chamadas de rede', () => {
   const proibidos = [/\.innerHTML\b/, /\.outerHTML\b/, /insertAdjacentHTML/, /document\.write/, /\beval\(/, /new Function\(/, /XMLHttpRequest/, /WebSocket\(/, /sendBeacon/, /\bfetch\(/, /https?:\/\/(?!www\.w3\.org\/2000\/svg)/, /console\.(log|debug|info)/];
   for (const f of walk(WWW).filter((x) => x.startsWith('js/') && x.endsWith('.js'))) {
